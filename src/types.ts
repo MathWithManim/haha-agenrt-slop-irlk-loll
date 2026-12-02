@@ -1,0 +1,21 @@
+export type Player = 'X' | 'O'
+export type Square = Player | null
+
+export interface Game {
+  id: string
+  created_at: string
+  player_x: string | null
+  player_o: string | null
+  current_turn: Player
+  winner: Player | 'draw' | null
+  status: 'active' | 'finished'
+  squares: Square[]
+}
+
+export interface Message {
+  id: string
+  game_id: string
+  author: string
+  content: string
+  created_at: string
+}

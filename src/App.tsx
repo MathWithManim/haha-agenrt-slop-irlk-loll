@@ -1,3 +1,18 @@
+import { useState } from 'react'
+import GameLobby from './components/GameLobby'
+import GameBoard from './components/GameBoard'
+
 export default function App() {
-  return <div>Tic Tac Toe scaffold ready — add your game code here.</div>
+  const [view, setView] = useState<'lobby' | 'game'>('lobby')
+  const [gameId, setGameId] = useState('')
+
+  if (view === 'game') {
+    return (
+      <GameBoard gameId={gameId} onBack={() => {
+        setView('lobby')
+        setGameId('')
+      }} />
+    )
+  }
+  return <GameLobby onCreate={(id) => { setGameId(id); setView('game') }} />
 }
