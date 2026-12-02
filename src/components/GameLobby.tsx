@@ -61,33 +61,51 @@ export default function GameLobby({ onCreate }: { onCreate: (id: string) => void
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 420, margin: '0 auto', textAlign: 'center' }}>
+    <div className="stack" style={{ maxWidth: 420, width: '100%', textAlign: 'center' }}>
       <h1>Super Tic Tac Toe</h1>
-      <p style={{ opacity: 0.8 }}>Play online with anyone. No signup, no referral code.</p>
-      {error && <div style={{ color: '#ef4444', margin: '12px 0' }}>{error}</div>}
+      <p style={{ fontSize: 16, color: 'var(--ink-muted)' }}>
+        Play online with anyone. No signup, no referral code.
+      </p>
+      {error && (
+        <div
+          style={{
+            color: 'var(--danger)',
+            margin: '12px 0',
+            fontSize: 14,
+            background: 'var(--danger-light)',
+            padding: '10px 14px',
+            borderRadius: 8,
+            border: '1px solid #fecaca',
+          }}
+        >
+          {error}
+        </div>
+      )}
       <button
+        className="button primary"
         onClick={handleCreate}
         disabled={createLoading}
-        style={{ padding: '10px 20px', fontSize: '16px', marginBottom: '16px', cursor: 'pointer' }}
       >
-        {createLoading ? 'Creating...' : 'Create New Game'}
+        {createLoading ? 'Creating…' : 'Create New Game'}
       </button>
-      <div style={{ display: 'flex', gap: 8, marginBottom: '16px' }}>
+      <div className="row">
         <input
+          className="input"
           value={joinId}
           onChange={(e) => setJoinId(e.target.value)}
           placeholder="Paste Game ID"
-          style={{ flex: 1, padding: '8px 12px', fontSize: '16px' }}
         />
         <button
+          className="button secondary"
           onClick={handleJoin}
           disabled={joinLoading}
-          style={{ padding: '8px 16px', fontSize: '16px', cursor: 'pointer' }}
         >
-          {joinLoading ? 'Joining...' : 'Join'}
+          {joinLoading ? 'Joining…' : 'Join'}
         </button>
       </div>
-      <p style={{ fontSize: '14px', opacity: 0.6 }}>Share the Game ID with a friend to play.</p>
+      <p style={{ fontSize: 14, color: 'var(--ink-faint)' }}>
+        Share the Game ID with a friend to play.
+      </p>
     </div>
   )
 }

@@ -76,7 +76,6 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     fetchGame()
   }, [fetchGame])
 
-  // Realtime: game state (nested board moves)
   useEffect(() => {
     const channel = supabase.channel(`game:${gameId}`)
     channel
@@ -98,7 +97,6 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     }
   }, [gameId])
 
-  // Realtime: chat messages
   useEffect(() => {
     const load = async () => {
       const { data } = await supabase
@@ -190,40 +188,50 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     setChatInput('')
   }
 
-  if (loading) return <div>Loading game...</div>
-  if (error) return <div style={{ padding: 20 }}>{error}</div>
-  if (!game) return <div>No game</div>
+  if (loading) return <div className="card">Loading game…</div>
+  if (error) return (
+    <div className="card" style={{ color: 'var(--danger)' }}>{error}</div>
+  )
+  if (!game) return <div className="card">No game</div>
 
   const myTurn = game.current_turn === myPlayer && game.status === 'active' && !game.winner
   const bw = game.board_winners as (Player | 'draw' | null)[]
 
   return (
-    <div style={{ padding: 20, maxWidth: 960, margin: '0 auto', display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-      <div style={{ flex: 1, minWidth: 320 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h1>Super Tic Tac Toe</h1>
-          <button
-            onClick={onBack}
-            style={{ padding: '6px 12px', fontSize: '14px', cursor: 'pointer' }}
-          >
+    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', width: '100%', maxWidth: 1000, justifyContent: 'center' }}>
+      <div style={{ flex: 1, minWidth: 300, maxWidth: 420 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <h1 style={{ fontSize: 24 }}>Super Tic Tac Toe</h1>
+          <button className="button" onClick={onBack} style={{ padding: '6px 12px', fontSize: 14 }}>
             Back to Lobby
           </button>
         </div>
         <p>
-          Game ID: <code style={{ background: '#1e293b', padding: '2px 6px', borderRadius: '4px' }}>{game.id}</code>
+          Game ID:{' '}
+          <code style={{ background: 'var(--ground-alt)', padding: '2px 6px', borderRadius: 4 }}>
+            {game.id}
+          </code>
         </p>
         <p>You are: <strong>{myPlayer || 'spectator'}</strong></p>
         {game.status === 'finished' ? (
-          <p style={{ fontSize: '20px', fontWeight: 'bold' }}>
+          <p style={{ fontSize: 18, fontWeight: 'bold', marginTop: 8 }}>
             {game.winner === 'draw' ? 'Draw 🤝' : `Winner: ${game.winner} 🎉`}
           </p>
         ) : (
           <p>Turn: <strong>{game.current_turn}</strong> {myTurn ? '(your turn)' : ''}</p>
         )}
-        <p style={{ fontSize: '13px', opacity: 0.7 }}>
+        <p style={{ fontSize: 13, color: 'var(--ink-faint)', marginTop: 12 }}>
           Play in the highlighted board. The cell you pick sends your opponent to that board.
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '16px 0' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 8,
+            margin: '16px 0',
+            width: '100%',
+          }}
+        >
           {Array.from({ length: 9 }).map((_, bi) => {
             const won = bw[bi] != null
             const active = game.active_board === null || game.active_board === bi
@@ -234,30 +242,33 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, 1fr)',
                   gap: 4,
-                  border: active && !won ? '2px solid #3b82f6' : '1px solid #334155',
+                  border: active && !won ? '2px solid var(--accent)' : '1px solid var(--border)',
                   borderRadius: 8,
-                  background: won ? '#1e293b' : '#0f172a',
+                  background: won ? 'var(--ground-alt)' : 'var(--ground)',
                   padding: 6,
-                  minHeight: 120,
+                  minHeight: 110,
+                  boxShadow: won ? 'none' : 'var(--shadow)',
                 }}
               >
                 {Array.from({ length: 9 }).map((_, ci) => {
                   const cell = bi * 9 + ci
                   const sq = game.squares[cell]
+                  const isPlayable = playable(cell)
                   return (
                     <button
                       key={ci}
                       onClick={() => handleClick(cell)}
-                      disabled={won || !!sq || !playable(cell)}
+                      disabled={won || !!sq || !isPlayable}
                       style={{
                         height: '34px',
-                        fontSize: '18px',
+                        fontSize: 18,
                         fontWeight: 'bold',
-                        background: sq ? '#1e293b' : 'transparent',
-                        color: sq === 'X' ? '#ef4444' : sq === 'O' ? '#10b981' : '#64748b',
-                        border: '1px solid #334155',
+                        background: sq ? 'var(--ground-alt)' : 'transparent',
+                        color: sq === 'X' ? 'var(--danger)' : sq === 'O' ? 'var(--success)' : 'var(--ink-faint)',
+                        border: '1px solid var(--border)',
                         borderRadius: 4,
-                        cursor: playable(cell) ? 'pointer' : 'default',
+                        cursor: isPlayable ? 'pointer' : 'default',
+                        transition: 'all 150ms ease',
                       }}
                     >
                       {sq}
@@ -268,47 +279,72 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
             )
           })}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, marginTop: 10 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 4,
+            marginTop: 10,
+          }}
+        >
           {bw.map((w, i) => (
             <div
               key={i}
               style={{
                 height: 28,
                 borderRadius: 6,
-                background: w === 'X' ? '#ef4444' : w === 'O' ? '#10b981' : w === 'draw' ? '#64748b' : '#0f172a',
-                color: '#fff',
+                background: w === 'X' ? 'var(--danger-light)' : w === 'O' ? 'var(--success-light)' : w === 'draw' ? 'var(--ground-alt)' : 'transparent',
+                color: w === 'X' ? 'var(--danger)' : w === 'O' ? 'var(--success)' : w === 'draw' ? 'var(--ink-muted)' : 'var(--ink-faint)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: 'bold',
                 fontSize: 14,
-                border: '1px solid #334155',
+                border: '1px solid var(--border)',
               }}
             >
               {w || ''}
             </div>
           ))}
         </div>
-        {error && <div style={{ color: '#ef4444', marginBottom: 12 }}>{error}</div>}
+        {error && (
+          <div
+            style={{
+              color: 'var(--danger)',
+              marginBottom: 12,
+              fontSize: 14,
+            }}
+          >
+            {error}
+          </div>
+        )}
       </div>
 
-      <div style={{ width: 300, minWidth: 260, borderLeft: '1px solid #334155', paddingLeft: 16 }}>
-        <h2 style={{ fontSize: '18px', marginBottom: 8 }}>Chat</h2>
+      <div style={{ width: 300, minWidth: 260, borderLeft: '1px solid var(--border)', paddingLeft: 16 }}>
+        <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
         <div
           style={{
             height: 300,
             overflowY: 'auto',
-            border: '1px solid #334155',
+            border: '1px solid var(--border)',
             borderRadius: 8,
             padding: 10,
             marginBottom: 10,
+            background: 'var(--ground-alt)',
             display: 'flex',
             flexDirection: 'column-reverse',
           }}
         >
           {messages.slice().reverse().map((m) => (
-            <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid #1e293b' }}>
-              <div style={{ fontSize: '12px', opacity: 0.6, marginBottom: 2 }}>
+            <div
+              key={m.id}
+              style={{
+                marginBottom: 8,
+                paddingBottom: 6,
+                borderBottom: '1px solid var(--border)',
+              }}
+            >
+              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>
                 {m.author.slice(0, 8)}…
               </div>
               <div>{m.content}</div>
@@ -317,22 +353,15 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
         </div>
         <form onSubmit={sendMessage} style={{ display: 'flex', gap: 6 }}>
           <input
+            className="input"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Type a message..."
-            style={{
-              flex: 1,
-              padding: '8px 10px',
-              fontSize: '14px',
-              background: '#0f172a',
-              border: '1px solid #334155',
-              borderRadius: 6,
-              color: '#fff',
-            }}
+            placeholder="Type a message…"
           />
           <button
             type="submit"
-            style={{ padding: '8px 14px', fontSize: '14px', background: '#3b82f6', border: 'none', borderRadius: 6, cursor: 'pointer' }}
+            className="button primary"
+            style={{ padding: '8px 14px', fontSize: 14 }}
           >
             Send
           </button>
