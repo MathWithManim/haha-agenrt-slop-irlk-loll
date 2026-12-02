@@ -10,6 +10,8 @@ export interface Game {
   winner: Player | 'draw' | null
   status: 'active' | 'finished'
   squares: Square[]
+  board_winners: (Player | 'draw' | null)[]
+  active_board: number | null
 }
 
 export interface Message {

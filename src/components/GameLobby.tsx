@@ -7,7 +7,6 @@ export default function GameLobby({ onCreate }: { onCreate: (id: string) => void
   const [joinLoading, setJoinLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // Persistent anonymous player id — no signup required
   const clientId = localStorage.getItem('ttt_client') || crypto.randomUUID()
   localStorage.setItem('ttt_client', clientId)
 
@@ -16,7 +15,12 @@ export default function GameLobby({ onCreate }: { onCreate: (id: string) => void
     setError('')
     const { data, error: err } = await supabase
       .from('games')
-      .insert({ player_x: clientId, squares: Array(9).fill(null) })
+      .insert({
+        player_x: clientId,
+        squares: Array(81).fill(null),
+        board_winners: Array(9).fill(null),
+        active_board: null,
+      })
       .select('id')
       .single()
     if (err || !data) {
@@ -58,7 +62,7 @@ export default function GameLobby({ onCreate }: { onCreate: (id: string) => void
 
   return (
     <div style={{ padding: 24, maxWidth: 420, margin: '0 auto', textAlign: 'center' }}>
-      <h1>Tic Tac Toe</h1>
+      <h1>Super Tic Tac Toe</h1>
       <p style={{ opacity: 0.8 }}>Play online with anyone. No signup, no referral code.</p>
       {error && <div style={{ color: '#ef4444', margin: '12px 0' }}>{error}</div>}
       <button

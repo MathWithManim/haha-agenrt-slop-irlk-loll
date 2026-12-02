@@ -2,6 +2,33 @@ import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { Game, Player, Square, Message } from '../types'
 
+const WIN_LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+]
+
+function smallWinner(squares: Square[]): Player | 'draw' | null {
+  for (const [a, b, c] of WIN_LINES) {
+    if (squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) return squares[a]
+  }
+  if (squares.every(Boolean)) return 'draw'
+  return null
+}
+
+function macroWinner(bw: (Player | 'draw' | null)[]): Player | null {
+  for (const [a, b, c] of WIN_LINES) {
+    const v = bw[a]
+    if (v && v !== 'draw' && v === bw[b] && v === bw[c]) return v
+  }
+  return null
+}
+
 export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: () => void }) {
   const [game, setGame] = useState<Game | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -12,6 +39,9 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
 
   const clientId = localStorage.getItem('ttt_client') || crypto.randomUUID()
   localStorage.setItem('ttt_client', clientId)
+
+  const boardOf = (cell: number) => Math.floor(cell / 9)
+  const cellInBoard = (cell: number) => cell % 9
 
   const fetchGame = useCallback(async () => {
     const { data, error: err } = await supabase
@@ -27,7 +57,6 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     const g = data as Game
     setGame(g)
 
-    // Assign the viewer to a slot if one is open
     if (!g.player_o) {
       await supabase.from('games').update({ player_o: clientId }).eq('id', gameId)
       setMyPlayer('O')
@@ -47,7 +76,7 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     fetchGame()
   }, [fetchGame])
 
-  // Realtime: game state (moves, turns, winner)
+  // Realtime: game state (nested board moves)
   useEffect(() => {
     const channel = supabase.channel(`game:${gameId}`)
     channel
@@ -71,7 +100,7 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
 
   // Realtime: chat messages
   useEffect(() => {
-    const loadMessages = async () => {
+    const load = async () => {
       const { data } = await supabase
         .from('messages')
         .select('*')
@@ -79,8 +108,7 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
         .order('created_at', { ascending: true })
       if (data) setMessages(data as Message[])
     }
-    loadMessages()
-
+    load()
     const channel = supabase.channel(`chat:${gameId}`)
     channel
       .on(
@@ -101,40 +129,50 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
     }
   }, [gameId])
 
-  const winnerLines = [
-    [0, 1, 2],
-    [3, 4, 5],
-    [6, 7, 8],
-    [0, 3, 6],
-    [1, 4, 7],
-    [2, 5, 8],
-    [0, 4, 8],
-    [2, 4, 6],
-  ]
+  const playable = useCallback(
+    (cell: number) => {
+      if (!game || game.status !== 'active' || game.winner) return false
+      if (game.current_turn !== myPlayer) return false
+      if (game.squares[cell]) return false
+      const b = boardOf(cell)
+      if (game.active_board === null) return true
+      if (b !== game.active_board) {
+        const done = (game.board_winners as (Player | 'draw' | null)[])[game.active_board] != null
+        const full = game.squares.slice(game.active_board * 9, (game.active_board + 1) * 9).every(Boolean)
+        if (!done && !full) return false
+      }
+      return true
+    },
+    [game, myPlayer],
+  )
 
-  const computeWinner = (squares: Square[]): Player | 'draw' | null => {
-    for (const [a, b, c] of winnerLines) {
-      if (squares[a] && squares[a] === squares[b] && squares[a] === squares[c]) return squares[a]
-    }
-    if (squares.every(Boolean)) return 'draw'
-    return null
-  }
+  const handleClick = async (cell: number) => {
+    if (!playable(cell)) return
+    const b = boardOf(cell)
+    const nextSquares = [...(game!.squares as Square[])]
+    nextSquares[cell] = myPlayer!
 
-  const handleClick = async (index: number) => {
-    if (!game || game.status !== 'active' || game.winner) return
-    if (game.current_turn !== myPlayer) return
-    if (game.squares[index]) return
+    const nextBW = [...(game!.board_winners as (Player | 'draw' | null)[])]
+    const sw = smallWinner(nextSquares.slice(b * 9, (b + 1) * 9))
+    if (sw) nextBW[b] = sw
 
-    const nextSquares = [...game.squares]
-    nextSquares[index] = myPlayer
-    const winner = computeWinner(nextSquares)
+    let nextActive: number | null = cellInBoard(cell)
+    const targetDone = nextBW[nextActive] != null
+    const targetFull = nextSquares.slice(nextActive * 9, (nextActive + 1) * 9).every(Boolean)
+    if (targetDone || targetFull) nextActive = null
 
+    const mw = macroWinner(nextBW)
     const update: any = {
       squares: nextSquares,
+      board_winners: nextBW,
+      active_board: nextActive,
       current_turn: myPlayer === 'X' ? 'O' : 'X',
     }
-    if (winner) {
-      update.winner = winner
+    if (mw) {
+      update.winner = mw
+      update.status = 'finished'
+    } else if (nextSquares.every(Boolean)) {
+      update.winner = 'draw'
       update.status = 'finished'
     }
 
@@ -153,17 +191,21 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
   }
 
   if (loading) return <div>Loading game...</div>
-  if (error) return <div>{error}</div>
+  if (error) return <div style={{ padding: 20 }}>{error}</div>
   if (!game) return <div>No game</div>
 
   const myTurn = game.current_turn === myPlayer && game.status === 'active' && !game.winner
+  const bw = game.board_winners as (Player | 'draw' | null)[]
 
   return (
-    <div style={{ padding: 20, maxWidth: 900, margin: '0 auto', display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-      <div style={{ flex: 1, minWidth: 280 }}>
+    <div style={{ padding: 20, maxWidth: 960, margin: '0 auto', display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 320 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h1>Tic Tac Toe</h1>
-          <button onClick={onBack} style={{ padding: '6px 12px', fontSize: '14px', cursor: 'pointer' }}>
+          <h1>Super Tic Tac Toe</h1>
+          <button
+            onClick={onBack}
+            style={{ padding: '6px 12px', fontSize: '14px', cursor: 'pointer' }}
+          >
             Back to Lobby
           </button>
         </div>
@@ -172,30 +214,79 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
         </p>
         <p>You are: <strong>{myPlayer || 'spectator'}</strong></p>
         {game.status === 'finished' ? (
-          <p style={{ fontSize: '18px', fontWeight: 'bold' }}>
-            Game over: {game.winner === 'draw' ? 'Draw 🤝' : `Winner: ${game.winner} 🎉`}
+          <p style={{ fontSize: '20px', fontWeight: 'bold' }}>
+            {game.winner === 'draw' ? 'Draw 🤝' : `Winner: ${game.winner} 🎉`}
           </p>
         ) : (
           <p>Turn: <strong>{game.current_turn}</strong> {myTurn ? '(your turn)' : ''}</p>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 90px)', gap: 8, margin: '16px 0' }}>
-          {game.squares.map((sq, i) => (
-            <button
+        <p style={{ fontSize: '13px', opacity: 0.7 }}>
+          Play in the highlighted board. The cell you pick sends your opponent to that board.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '16px 0' }}>
+          {Array.from({ length: 9 }).map((_, bi) => {
+            const won = bw[bi] != null
+            const active = game.active_board === null || game.active_board === bi
+            return (
+              <div
+                key={bi}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: 4,
+                  border: active && !won ? '2px solid #3b82f6' : '1px solid #334155',
+                  borderRadius: 8,
+                  background: won ? '#1e293b' : '#0f172a',
+                  padding: 6,
+                  minHeight: 120,
+                }}
+              >
+                {Array.from({ length: 9 }).map((_, ci) => {
+                  const cell = bi * 9 + ci
+                  const sq = game.squares[cell]
+                  return (
+                    <button
+                      key={ci}
+                      onClick={() => handleClick(cell)}
+                      disabled={won || !!sq || !playable(cell)}
+                      style={{
+                        height: '34px',
+                        fontSize: '18px',
+                        fontWeight: 'bold',
+                        background: sq ? '#1e293b' : 'transparent',
+                        color: sq === 'X' ? '#ef4444' : sq === 'O' ? '#10b981' : '#64748b',
+                        border: '1px solid #334155',
+                        borderRadius: 4,
+                        cursor: playable(cell) ? 'pointer' : 'default',
+                      }}
+                    >
+                      {sq}
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, marginTop: 10 }}>
+          {bw.map((w, i) => (
+            <div
               key={i}
-              onClick={() => handleClick(i)}
-              disabled={!!sq || !myTurn}
               style={{
-                height: '90px',
-                fontSize: '36px',
-                background: myTurn && !sq ? '#3b82f6' : '#1e293b',
-                color: sq === 'X' ? '#ef4444' : sq === 'O' ? '#10b981' : '#cbd5e1',
-                border: '2px solid #334155',
-                borderRadius: '8px',
-                cursor: myTurn && !sq ? 'pointer' : 'default',
+                height: 28,
+                borderRadius: 6,
+                background: w === 'X' ? '#ef4444' : w === 'O' ? '#10b981' : w === 'draw' ? '#64748b' : '#0f172a',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 'bold',
+                fontSize: 14,
+                border: '1px solid #334155',
               }}
             >
-              {sq}
-            </button>
+              {w || ''}
+            </div>
           ))}
         </div>
         {error && <div style={{ color: '#ef4444', marginBottom: 12 }}>{error}</div>}
@@ -218,7 +309,7 @@ export default function GameBoard({ gameId, onBack }: { gameId: string; onBack: 
           {messages.slice().reverse().map((m) => (
             <div key={m.id} style={{ marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid #1e293b' }}>
               <div style={{ fontSize: '12px', opacity: 0.6, marginBottom: 2 }}>
-                {m.author.slice(0, 8)}...
+                {m.author.slice(0, 8)}…
               </div>
               <div>{m.content}</div>
             </div>
