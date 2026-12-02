@@ -1,21 +1,21 @@
 :root {
-  --ground: #ffffff;
-  --ground-alt: #f8fafc;
-  --border: #e2e8f0;
-  --border-hover: #cbd5e1;
-  --ink: #0f172a;
-  --ink-muted: #475569;
-  --ink-faint: #94a3b8;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-light: #eff6ff;
-  --success: #059669;
-  --success-light: #ecfdf5;
-  --danger: #dc2626;
-  --danger-light: #fef2f2;
+  --ground: #fdfbf7;
+  --ground-alt: #f3ecd9;
+  --border: #e7d5cb;
+  --border-hover: #d6c6bd;
+  --ink: #4a3728;
+  --ink-muted: #7a6352;
+  --ink-faint: #a89284;
+  --accent: #c47f56;
+  --accent-hover: #b06c45;
+  --accent-light: #fbf3ec;
+  --success: #6f8f5d;
+  --success-light: #f2f5ec;
+  --danger: #b55a4a;
+  --danger-light: #fbf1ee;
   --radius: 10px;
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.05);
   --transition: 150ms ease;
 }
 
