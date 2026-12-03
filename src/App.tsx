@@ -4,15 +4,34 @@ import GameBoard from './components/GameBoard'
 
 export default function App() {
   const [view, setView] = useState<'lobby' | 'game'>('lobby')
-  const [gameId, setGameId] = useState('')
+  const [gameId, setGameId] = useState<string | undefined>()
+  const [mode, setMode] = useState<'online' | 'local'>('online')
 
   if (view === 'game') {
     return (
-      <GameBoard gameId={gameId} onBack={() => {
-        setView('lobby')
-        setGameId('')
-      }} />
+      <GameBoard
+        gameId={gameId}
+        mode={mode}
+        onBack={() => {
+          setView('lobby')
+          setGameId(undefined)
+          setMode('online')
+        }}
+      />
     )
   }
-  return <GameLobby onCreate={(id) => { setGameId(id); setView('game') }} />
+  return (
+    <GameLobby
+      onCreate={(id) => {
+        setGameId(id)
+        setMode('online')
+        setView('game')
+      }}
+      onLocal={() => {
+        setGameId(undefined)
+        setMode('local')
+        setView('game')
+      }}
+    />
+  )
 }

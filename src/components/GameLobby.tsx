@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-export default function GameLobby({ onCreate }: { onCreate: (id: string) => void }) {
+export default function GameLobby({ onCreate, onLocal }: { onCreate: (id: string) => void; onLocal: () => void }) {
   const [createLoading, setCreateLoading] = useState(false)
   const [joinId, setJoinId] = useState('')
   const [joinLoading, setJoinLoading] = useState(false)
@@ -75,31 +75,26 @@ export default function GameLobby({ onCreate }: { onCreate: (id: string) => void
             background: 'var(--danger-light)',
             padding: '10px 14px',
             borderRadius: 8,
-            border: '1px solid #fecaca',
+            border: '1px solid #f5dcd9',
           }}
         >
           {error}
         </div>
       )}
-      <button
-        className="button primary"
-        onClick={handleCreate}
-        disabled={createLoading}
-      >
+      <button className="button primary" onClick={handleCreate} disabled={createLoading}>
         {createLoading ? 'Creating…' : 'Create New Game'}
       </button>
-      <div className="row">
+      <button className="button secondary" onClick={onLocal}>
+        Play Local (Offline)
+      </button>
+      <div className="row" style={{ marginTop: 16 }}>
         <input
           className="input"
           value={joinId}
           onChange={(e) => setJoinId(e.target.value)}
           placeholder="Paste Game ID"
         />
-        <button
-          className="button secondary"
-          onClick={handleJoin}
-          disabled={joinLoading}
-        >
+        <button className="button secondary" onClick={handleJoin} disabled={joinLoading}>
           {joinLoading ? 'Joining…' : 'Join'}
         </button>
       </div>
