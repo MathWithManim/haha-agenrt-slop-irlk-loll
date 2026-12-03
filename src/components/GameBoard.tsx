@@ -413,9 +413,9 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
       {!isMobile ? (
         /* ---------- PC: board left, sidebar right ---------- */
-        <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0 }}>
-          {/* LEFT: board (not too dominant) */}
-          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'flex', gap: 16, justifyContent: 'center', alignItems: 'flex-start', minHeight: 0 }}>
+          {/* LEFT: board */}
+          <div style={{ flex: '0 0 auto', minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
             <div className="board-wrap" style={{ width: '100%', maxWidth: 300 }}>
               <div
                 style={{
@@ -441,7 +441,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
           </div>
 
           {/* RIGHT: sidebar — inline slider + info + chat */}
-          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ flex: '0 0 auto', minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Game info */}
             {mode === 'online' && gameId && (
               <div className="card panel-in">
