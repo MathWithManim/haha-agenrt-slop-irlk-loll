@@ -310,11 +310,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     setAnimatedCell(null)
   }
 
-  const togglePlayback = () => {
-    if (playbackIndex !== null) { setPlaybackIndex(null); setAnimatedCell(null) }
-    else { setPlaybackIndex(moveHistory.length - 1) }
-  }
-
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!chatInput.trim()) return
@@ -376,6 +371,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     return (
       <span
         key={i}
+        onClick={() => gotoIndex(i)}
         style={{
           display: 'inline-block',
           padding: '4px 8px',
@@ -387,6 +383,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
           fontSize: 12,
           fontWeight: 600,
           whiteSpace: 'nowrap',
+          cursor: 'pointer',
         }}
       >
         {i + 1}. {m.player} {notation(m.cell)}
@@ -415,10 +412,36 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       )}
 
       {!isMobile ? (
-        /* ---------- PC: left board bigger, right sidebar ---------- */
-        <div style={{ display: 'flex', gap: 20, flex: 1, minHeight: 0 }}>
-          {/* LEFT: board bigger */}
-          <div style={{ flex: 1.6, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        /* ---------- PC: board left, sidebar right ---------- */
+        <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0 }}>
+          {/* LEFT: board (not too dominant) */}
+          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <div className="board-wrap" style={{ width: '100%', maxWidth: 340 }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: 10,
+                  width: '100%',
+                }}
+              >
+                {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
+              </div>
+              <div className="board-labels">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+                  <span key={n}>{n}</span>
+                ))}
+              </div>
+            </div>
+            {error && (
+              <div style={{ color: 'var(--danger)', marginTop: 10, fontSize: 13 }}>
+                {error}
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT: sidebar — inline slider + info + chat */}
+          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Game info */}
             {mode === 'online' && gameId && (
               <div className="card panel-in">
@@ -470,20 +493,23 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 </button>
               </div>
             )}
-            {/* Playback toggle */}
+
+            {/* Chess.com style inline moves slider */}
             {histLen > 0 && (
-              <button
-                className="button secondary"
-                onClick={togglePlayback}
-                style={{ padding: '8px 14px', fontSize: 14, alignSelf: 'flex-start' }}
-              >
-                {playbackIndex !== null ? 'Exit Playback' : '📜 Moves (' + histLen + ')'}
-              </button>
+              <div className="notation-slider">
+                {moveHistory.map((m, i) => notationChip(m, i))}
+                {playbackIndex !== null && (
+                  <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 10px', fontSize: 12 }}>
+                    Latest
+                  </button>
+                )}
+              </div>
             )}
-            {/* Playback panel */}
+
+            {/* Playback controls when in playback mode */}
             {playbackIndex !== null && (
-              <div className="card panel-in">
-                <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+              <div className="playback-wrap panel-in">
+                <div className="playback-bar">
                   <button
                     className="button"
                     onClick={() => gotoIndex(Math.max(0, playbackIndex - 1))}
@@ -492,7 +518,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                   >
                     Prev
                   </button>
-                  <span style={{ fontSize: 13, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                  <span className="playback-counter">
                     Move {playbackIndex + 1} of {histLen}
                   </span>
                   <button
@@ -503,29 +529,13 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                   >
                     Next
                   </button>
-                  <button
-                    className="button primary"
-                    onClick={gotoLatest}
-                    style={{ padding: '6px 10px', fontSize: 13 }}
-                  >
-                    Latest
-                  </button>
                 </div>
-                <div className="moves-list">
-                  {effectiveHist.map((m, i) => (
-                    <div
-                      key={i}
-                      className={`move-row ${i === playbackIndex ? 'current' : ''}`}
-                    >
-                      <span>Move {i + 1}</span>
-                      <span style={{ fontWeight: 700, color: m.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>
-                        {m.player} {notation(m.cell)}
-                      </span>
-                    </div>
-                  ))}
+                <div style={{ fontSize: 11, color: 'var(--ink-faint)', textAlign: 'center', marginTop: 4 }}>
+                  Click any move in the slider to jump there
                 </div>
               </div>
             )}
+
             {/* Chat */}
             <div className="card panel-in" style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
@@ -552,52 +562,46 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
               )}
             </div>
           </div>
-
-          {/* RIGHT: board */}
-          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-            <div className="board-wrap" style={{ width: '100%', maxWidth: 520 }}>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: 10,
-                  width: '100%',
-                }}
-              >
-                {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
-              </div>
-              <div className="board-labels">
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
-                  <span key={n}>{n}</span>
-                ))}
-              </div>
-            </div>
-            {error && (
-              <div style={{ color: 'var(--danger)', marginTop: 10, fontSize: 13 }}>
-                {error}
-              </div>
-            )}
-          </div>
         </div>
       ) : (
         /* ---------- Mobile: notation slider top, board below, chat below ---------- */
         <>
-          {/* Notation slider at top */}
+          {/* Chess.com style inline moves slider at top */}
           {histLen > 0 && (
-            <div className="card panel-in" style={{ padding: 12, overflowX: 'auto', display: 'flex', gap: 6, whiteSpace: 'nowrap' }}>
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600, marginRight: 8, alignSelf: 'center' }}>
-                Moves:
-              </div>
+            <div className="notation-slider">
               {moveHistory.map((m, i) => notationChip(m, i))}
               {playbackIndex !== null && (
-                <button
-                  className="button secondary"
-                  onClick={gotoLatest}
-                  style={{ padding: '4px 10px', fontSize: 12, marginLeft: 6 }}
-                >
+                <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 10px', fontSize: 12, marginLeft: 6 }}>
                   Latest
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Playback controls */}
+          {playbackIndex !== null && (
+            <div className="playback-wrap panel-in">
+              <div className="playback-bar">
+                <button
+                  className="button"
+                  onClick={() => gotoIndex(Math.max(0, playbackIndex - 1))}
+                  disabled={playbackIndex === 0}
+                  style={{ padding: '6px 10px', fontSize: 13 }}
+                >
+                  Prev
+                </button>
+                <span className="playback-counter">
+                  Move {playbackIndex + 1} of {histLen}
+                </span>
+                <button
+                  className="button"
+                  onClick={() => gotoIndex(Math.min(histLen - 1, playbackIndex + 1))}
+                  disabled={playbackIndex === histLen - 1}
+                  style={{ padding: '6px 10px', fontSize: 13 }}
+                >
+                  Next
+                </button>
+              </div>
             </div>
           )}
 

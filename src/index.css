@@ -118,12 +118,6 @@ input, select, textarea {
 }
 
 /* Layout helpers */
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .card {
   background: var(--ground-alt);
   border: 1px solid var(--border);
@@ -254,6 +248,25 @@ input, select, textarea {
   animation: celebrate 600ms ease-in-out;
 }
 
+@keyframes lobbyFade {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lobby-el {
+  animation: lobbyFade 400ms ease-out;
+}
+
+.lobby-el:nth-child(2) { animation-delay: 60ms; }
+.lobby-el:nth-child(3) { animation-delay: 120ms; }
+.lobby-el:nth-child(4) { animation-delay: 180ms; }
+.lobby-el:nth-child(5) { animation-delay: 240ms; }
+
+@keyframes floatBtn {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
 /* ---------- Dark board ---------- */
 .board-wrap {
   width: 100%;
@@ -263,7 +276,7 @@ input, select, textarea {
 
 @media (min-width: 641px) {
   .board-wrap {
-    max-width: 520px;
+    max-width: 420px;
   }
 }
 
@@ -329,7 +342,7 @@ input, select, textarea {
   opacity: 0.45;
 }
 
-/* Board rank/file labels */
+/* Board rank labels */
 .board-labels {
   display: flex;
   gap: 4px;
@@ -339,13 +352,15 @@ input, select, textarea {
   justify-content: center;
 }
 
-/* Notation chips */
+/* ---------- Chess.com style inline slider ---------- */
 .notation-slider {
   display: flex;
   gap: 6;
   overflow-x: auto;
   padding-bottom: 6px;
   scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
 }
 
 .notation-slider::-webkit-scrollbar {
@@ -398,36 +413,15 @@ input, select, textarea {
   color: var(--danger);
 }
 
-/* PC: left board bigger, right sidebar */
+/* PC: board left, sidebar right — board not too dominant */
 @media (min-width: 641px) {
   #root {
     flex-direction: row;
-    gap: 20;
-    max-width: 1100px;
+    gap: 16;
+    max-width: 980px;
   }
   .board-wrap {
-    max-width: 520px;
-  }
-  .moves-list {
-    max-height: 200px;
-    overflow-y: auto;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 6px;
-    background: var(--ground-alt);
-  }
-  .move-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 8px;
-    font-size: 12px;
-    border-radius: 4px;
-    margin-bottom: 2px;
-  }
-  .move-row.current {
-    background: var(--accent-light);
-    color: var(--accent);
-    font-weight: 700;
+    max-width: 380px;
   }
 }
 
@@ -510,4 +504,63 @@ input, select, textarea {
   font-size: 11px;
   opacity: 0.6;
   margin-bottom: 2px;
+}
+
+/* ---------- Lobby ---------- */
+.lobby-wrap {
+  max-width: 420;
+  width: 100%;
+  text-align: center;
+  animation: lobbyFade 500ms ease-out;
+}
+
+.lobby-title {
+  font-size: 34px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  letter-spacing: -0.03em;
+}
+
+.lobby-sub {
+  font-size: 15px;
+  color: var(--ink-muted);
+  margin-bottom: 24px;
+}
+
+.lobby-error {
+  color: var(--danger);
+  font-size: 13px;
+  background: var(--danger-light);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #f5dcd9;
+  margin-bottom: 20px;
+}
+
+.lobby-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.lobby-btns .button {
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 16px;
+}
+
+.lobby-join {
+  display: flex;
+  gap: 8;
+  margin-bottom: 20px;
+}
+
+.lobby-join .input {
+  min-width: 0;
+}
+
+.lobby-hint {
+  font-size: 13px;
+  color: var(--ink-faint);
 }

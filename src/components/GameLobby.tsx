@@ -62,46 +62,38 @@ export default function GameLobby({ onCreate, onLocal }: { onCreate: (id: string
   }
 
   return (
-    <div className="stack" style={{ maxWidth: 420, width: '100%', textAlign: 'center' }}>
-      <h1>Super Tic Tac Toe</h1>
-      <p style={{ fontSize: 16, color: 'var(--ink-muted)' }}>
-        Play online with anyone. No signup, no referral code.
-      </p>
+    <div className="lobby-wrap">
+      <div className="lobby-el">
+        <h1 className="lobby-title">Super Tic Tac Toe</h1>
+      </div>
+      <div className="lobby-el">
+        <p className="lobby-sub">Play online with anyone. No signup, no referral code.</p>
+      </div>
       {error && (
-        <div
-          style={{
-            color: 'var(--danger)',
-            margin: '12px 0',
-            fontSize: 14,
-            background: 'var(--danger-light)',
-            padding: '10px 14px',
-            borderRadius: 8,
-            border: '1px solid #f5dcd9',
-          }}
-        >
-          {error}
-        </div>
+        <div className="lobby-el lobby-error">{error}</div>
       )}
-      <button className="button primary" onClick={handleCreate} disabled={createLoading}>
-        {createLoading ? 'Creating…' : 'Create New Game'}
-      </button>
-      <button className="button secondary" onClick={onLocal}>
-        Play Local (Offline)
-      </button>
-      <div className="row" style={{ marginTop: 16 }}>
+      <div className="lobby-el lobby-btns">
+        <button className="button primary lobby-el" onClick={handleCreate} disabled={createLoading}>
+          {createLoading ? 'Creating…' : 'Create New Game'}
+        </button>
+        <button className="button secondary lobby-el" onClick={onLocal}>
+          Play Local (Offline)
+        </button>
+      </div>
+      <div className="lobby-el lobby-join">
         <input
-          className="input"
+          className="input lobby-el"
           value={joinId}
           onChange={(e) => setJoinId(e.target.value)}
           placeholder="Paste Game ID"
         />
-        <button className="button secondary" onClick={handleJoin} disabled={joinLoading}>
+        <button className="button secondary lobby-el" onClick={handleJoin} disabled={joinLoading}>
           {joinLoading ? 'Joining…' : 'Join'}
         </button>
       </div>
-      <p style={{ fontSize: 14, color: 'var(--ink-faint)' }}>
+      <div className="lobby-el lobby-hint">
         Share the Game ID with a friend to play.
-      </p>
+      </div>
     </div>
   )
 }
