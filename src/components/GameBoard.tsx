@@ -170,6 +170,15 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const lastCell = lastMove?.cell ?? null
 
   const activeBoard = (() => {
+    if (mode === 'local') {
+      const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null
+      const lastCell = lastMove?.cell ?? null
+      if (lastCell === null) return null
+      const b = boardOf(lastCell)
+      const done = localBW[b] != null
+      const full = localSquares.slice(b * 9, (b + 1) * 9).every(Boolean)
+      return (done || full) ? null : b
+    }
     if (lastCell === null) return null
     const b = boardOf(lastCell)
     const done = effectiveBW[b] != null
@@ -177,10 +186,17 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     return (done || full) ? null : b
   })()
 
-  const turn = effectiveHist.length % 2 === 0 ? 'X' : 'O'
-  const mw = macroWinner(effectiveBW)
-  const finished = mw != null || effectiveSquares.every(Boolean)
-  const winner = finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null
+  const turn = mode === 'local'
+    ? (moveHistory.length % 2 === 0 ? 'X' : 'O')
+    : (effectiveHist.length % 2 === 0 ? 'X' : 'O')
+
+  const localMw = macroWinner(localBW)
+  const localFinished = localMw != null || localSquares.every(Boolean)
+  const localWinnerState = localFinished ? (localMw ?? (localSquares.every(Boolean) ? 'draw' : null)) : null
+
+  const mw = mode === 'local' ? localMw : macroWinner(effectiveBW)
+  const finished = mode === 'local' ? localFinished : (mw != null || effectiveSquares.every(Boolean))
+  const winner = mode === 'local' ? localWinnerState : (finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null)
 
   const myTurn = mode === 'online' ? turn === myPlayer && !finished && !isPlayback : true
   const canPlay = mode === 'online' ? myTurn && !isPlayback : !finished && !isPlayback
@@ -188,14 +204,15 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   // ---------- Local move ----------
   const localPlayable = useCallback(
     (cell: number) => {
-      if (finished || localSquares[cell]) return false
+      if (macroWinner(localBW) != null || localSquares.every(Boolean)) return false
+      if (localSquares[cell]) return false
       const b = boardOf(cell)
       if (localActive.current === null) return true
       const done = localBW[localActive.current] != null
       const full = localSquares.slice(localActive.current * 9, (localActive.current + 1) * 9).every(Boolean)
       return !(b !== localActive.current && !done && !full)
     },
-    [localSquares, localBW, finished],
+    [localSquares, localBW],
   )
 
   const localHandleClick = (cell: number) => {
@@ -319,11 +336,12 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const histLen = moveHistory.length
 
   const renderCell = (cell: number) => {
-    const sq = effectiveSquares[cell]
+    const sq = mode === 'local' ? localSquares[cell] : effectiveSquares[cell]
     const boardIdx = boardOf(cell)
     const isPlayable =
       mode === 'local' ? localPlayable(cell) : onlinePlayable(cell)
-    const isWonCell = effectiveBW[boardIdx] != null || !!sq
+    const boardWon = mode === 'local' ? localBW[boardIdx] : effectiveBW[boardIdx]
+    const isWonCell = boardWon != null || !!sq
     const isLast = cell === animatedCell
     return (
       <button
@@ -338,7 +356,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   }
 
   const renderMiniBoard = (bi: number) => {
-    const won = effectiveBW[bi] != null
+    const boardWon = mode === 'local' ? localBW[bi] : effectiveBW[bi]
+    const won = boardWon != null
     const active = activeBoard === bi && !won && canPlay
     return (
       <div
@@ -346,8 +365,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         className={`mini-board ${won ? 'won' : ''} ${active ? 'active' : ''}`}
       >
         {won && (
-          <div className="won-mark win-celebrate" style={{ color: effectiveBW[bi] === 'X' ? 'var(--danger)' : 'var(--success)' }}>
-            {effectiveBW[bi]}
+          <div className="won-mark win-celebrate" style={{ color: boardWon === 'X' ? 'var(--danger)' : 'var(--success)' }}>
+            {boardWon}
           </div>
         )}
         {Array.from({ length: 9 }).map((_, ci) => renderCell(bi * 9 + ci))}
