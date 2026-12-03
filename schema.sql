@@ -11,7 +11,8 @@ create table if not exists public.games (
   status text default 'active' check (status in ('active', 'finished')),
   squares jsonb default '[]'::jsonb,           -- 81 cells
   board_winners jsonb default '[]'::jsonb,     -- 9 small-board results
-  active_board integer                         -- which small board must be played next (null = anywhere)
+  active_board integer,                        -- which small board must be played next (null = anywhere)
+  move_history jsonb default '[]'::jsonb       -- [{cell, player, ts}] for playback
 );
 
 create table if not exists public.messages (
@@ -21,6 +22,8 @@ create table if not exists public.messages (
   content text not null,
   created_at timestamptz default now()
 );
+
+alter table public.games add column if not exists move_history jsonb default '[]'::jsonb;
 
 alter table public.games enable row level security;
 alter table public.messages enable row level security;

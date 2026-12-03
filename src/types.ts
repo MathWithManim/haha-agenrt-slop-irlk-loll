@@ -12,6 +12,13 @@ export interface Game {
   squares: Square[]
   board_winners: (Player | 'draw' | null)[]
   active_board: number | null
+  move_history: MoveRecord[]
+}
+
+export interface MoveRecord {
+  cell: number
+  player: Player
+  ts: string
 }
 
 export interface Message {

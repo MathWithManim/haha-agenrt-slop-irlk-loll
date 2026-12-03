@@ -20,6 +20,7 @@ export default function GameLobby({ onCreate, onLocal }: { onCreate: (id: string
         squares: Array(81).fill(null),
         board_winners: Array(9).fill(null),
         active_board: null,
+        move_history: [],
       })
       .select('id')
       .single()
