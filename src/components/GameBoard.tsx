@@ -416,7 +416,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0 }}>
           {/* LEFT: board (not too dominant) */}
           <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-            <div className="board-wrap" style={{ width: '100%', maxWidth: 340 }}>
+            <div className="board-wrap" style={{ width: '100%', maxWidth: 300 }}>
               <div
                 style={{
                   display: 'grid',
