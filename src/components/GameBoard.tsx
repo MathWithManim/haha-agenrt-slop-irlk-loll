@@ -320,9 +320,10 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
   const renderCell = (cell: number) => {
     const sq = effectiveSquares[cell]
+    const boardIdx = boardOf(cell)
     const isPlayable =
       mode === 'local' ? localPlayable(cell) : onlinePlayable(cell)
-    const isWonCell = computeBW(effectiveSquares.slice(boardOf(cell) * 9, (boardOf(cell) + 1) * 9)) != null || !!sq
+    const isWonCell = effectiveBW[boardIdx] != null || !!sq
     const isLast = cell === animatedCell
     return (
       <button
