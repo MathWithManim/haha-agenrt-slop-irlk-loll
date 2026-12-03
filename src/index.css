@@ -269,8 +269,47 @@ input, select, textarea {
 /* ---------- Responsive board: never stretched ---------- */
 .board-wrap {
   width: 100%;
-  max-width: min(92vw, 430px);
+  max-width: 100%;
   margin: 0 auto;
+}
+
+/* PC: board fills right column nicely */
+@media (min-width: 641px) {
+  .board-wrap {
+    max-width: 520px;
+  }
+}
+
+/* ---------- Notation slider (mobile top) ---------- */
+.notation-slider {
+  display: flex;
+  gap: 6;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.notation-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.notation-chip {
+  display: inline-block;
+  padding: 4px 8px;
+  margin: 2px 4px;
+  border-radius: 6px;
+  background: var(--ground-alt);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.notation-chip.current {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .mini-board {
