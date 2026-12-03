@@ -206,14 +206,13 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       if (macroWinner(localBW) != null || localSquares.every(Boolean)) return false
       if (localSquares[cell]) return false
       const b = boardOf(cell)
-      // Compute active board from last move in history
       const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null
       const lastCell = lastMove?.cell ?? null
-      if (lastCell === null) return true // first move, anywhere playable
+      if (lastCell === null) return true
       const activeB = cellInBoard(lastCell)
       const done = localBW[activeB] != null
       const full = localSquares.slice(activeB * 9, (activeB + 1) * 9).every(Boolean)
-      if (done || full) return true // target board won/full → play anywhere
+      if (done || full) return true
       return b === activeB
     },
     [localSquares, localBW, moveHistory],
@@ -416,11 +415,11 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       )}
 
       {!isMobile ? (
-        /* ---------- PC: left panel bigger, board right ---------- */
+        /* ---------- PC: left board bigger, right sidebar ---------- */
         <div style={{ display: 'flex', gap: 20, flex: 1, minHeight: 0 }}>
-          {/* LEFT: bigger panel */}
-          <div style={{ flex: 1.6, minWidth: 300, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* Game info (online) */}
+          {/* LEFT: board bigger */}
+          <div style={{ flex: 1.6, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Game info */}
             {mode === 'online' && gameId && (
               <div className="card panel-in">
                 <p>
@@ -438,16 +437,11 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                     {winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}
                   </p>
                 )}
-                <p style={{ fontSize: 13, color: 'var(--ink-faint)', marginTop: 12 }}>
-                  Play in the highlighted board. The cell you pick sends your opponent there.
-                </p>
               </div>
             )}
-
-            {/* Local mode info */}
             {mode === 'local' && (
               <div className="card panel-in">
-                <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 4 }}>
+                <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 4 }}>
                   Hotseat — share the device
                 </p>
                 <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 6 }}>
@@ -476,7 +470,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 </button>
               </div>
             )}
-
             {/* Playback toggle */}
             {histLen > 0 && (
               <button
@@ -487,7 +480,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 {playbackIndex !== null ? 'Exit Playback' : '📜 Moves (' + histLen + ')'}
               </button>
             )}
-
             {/* Playback panel */}
             {playbackIndex !== null && (
               <div className="card panel-in">
@@ -534,36 +526,13 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 </div>
               </div>
             )}
-
             {/* Chat */}
             <div className="card panel-in" style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
               <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
-              <div
-                style={{
-                  flex: 1,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  padding: 10,
-                  marginBottom: 10,
-                  background: 'var(--ground-alt)',
-                  display: 'flex',
-                  flexDirection: 'column-reverse',
-                }}
-              >
-                {messages.slice().reverse().map((m, i) => (
-                  <div
-                    key={m.id}
-                    style={{
-                      marginBottom: 8,
-                      paddingBottom: 6,
-                      borderBottom: '1px solid var(--border)',
-                      animation: i === 0 ? 'slideIn 250ms ease-out' : undefined,
-                    }}
-                  >
-                    <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>
-                      {m.author.slice(0, 8)}…
-                    </div>
+              <div className="chat-messages">
+                {messages.slice().reverse().map((m) => (
+                  <div key={m.id} className="msg-row">
+                    <div className="msg-author">{m.author.slice(0, 8)}…</div>
                     <div>{m.content}</div>
                   </div>
                 ))}
@@ -586,7 +555,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
           {/* RIGHT: board */}
           <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-            <div className="board-wrap" style={{ width: '100%', maxWidth: 460 }}>
+            <div className="board-wrap" style={{ width: '100%', maxWidth: 520 }}>
               <div
                 style={{
                   display: 'grid',
@@ -596,6 +565,11 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 }}
               >
                 {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
+              </div>
+              <div className="board-labels">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+                  <span key={n}>{n}</span>
+                ))}
               </div>
             </div>
             {error && (
@@ -656,32 +630,10 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
           {/* Mobile chat below board */}
           <div style={{ borderTop: '1px solid var(--border)', marginTop: 12, paddingTop: 10 }}>
             <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
-            <div
-              style={{
-                height: 200,
-                overflowY: 'auto',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                padding: 10,
-                marginBottom: 10,
-                background: 'var(--ground-alt)',
-                display: 'flex',
-                flexDirection: 'column-reverse',
-              }}
-            >
-              {messages.slice().reverse().map((m, i) => (
-                <div
-                  key={m.id}
-                  style={{
-                    marginBottom: 8,
-                    paddingBottom: 6,
-                    borderBottom: '1px solid var(--border)',
-                    animation: i === 0 ? 'slideIn 250ms ease-out' : undefined,
-                  }}
-                >
-                  <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>
-                    {m.author.slice(0, 8)}…
-                  </div>
+            <div className="chat-messages">
+              {messages.slice().reverse().map((m) => (
+                <div key={m.id} className="msg-row">
+                  <div className="msg-author">{m.author.slice(0, 8)}…</div>
                   <div>{m.content}</div>
                 </div>
               ))}

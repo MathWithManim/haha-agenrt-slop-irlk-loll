@@ -1,21 +1,25 @@
 :root {
-  --ground: #fdfbf7;
-  --ground-alt: #f3ecd9;
-  --border: #e7d5cb;
-  --border-hover: #d6c6bd;
-  --ink: #4a3728;
-  --ink-muted: #7a6352;
-  --ink-faint: #a89284;
+  /* Dark chess.com aesthetic */
+  --ground: #232323;
+  --ground-alt: #2a2a2a;
+  --border: #3a3a3a;
+  --border-hover: #4a4a4a;
+  --ink: #eaeaea;
+  --ink-muted: #9a9a9a;
+  --ink-faint: #6a6a6a;
   --accent: #c47f56;
   --accent-hover: #b06c45;
-  --accent-light: #fbf3ec;
+  --accent-light: #3d2a1f;
   --success: #6f8f5d;
-  --success-light: #f2f5ec;
+  --success-light: #2d3a28;
   --danger: #b55a4a;
-  --danger-light: #fbf1ee;
-  --radius: 10px;
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --danger-light: #3a2622;
+  --radius: 8px;
+  --shadow: 0 2px 8px 0 rgb(0 0 0 / 0.4);
   --transition: 150ms ease;
+  --board-light: #e3d9b9;
+  --board-dark: #7a9654;
+  --board-highlight: #c47f56;
 }
 
 * {
@@ -72,21 +76,21 @@ button {
 }
 
 h1, h2, h3 {
-  margin: 0 0 12px 0;
+  margin: 0 0 10px 0;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 h1 {
-  font-size: 32px;
-}
-
-h2 {
   font-size: 24px;
 }
 
+h2 {
+  font-size: 18px;
+}
+
 p {
-  margin: 0 0 12px 0;
+  margin: 0 0 10px 0;
   color: var(--ink-muted);
 }
 
@@ -117,33 +121,27 @@ input, select, textarea {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.row {
-  display: flex;
   gap: 12px;
-  align-items: center;
 }
 
 .card {
-  background: var(--ground);
+  background: var(--ground-alt);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 20px;
+  padding: 16px;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 20px;
-  font-size: 16px;
+  padding: 8px 16px;
+  font-size: 14px;
   font-weight: 500;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--ground);
+  background: var(--ground-alt);
   color: var(--ink);
   cursor: pointer;
   transition: all var(--transition);
@@ -151,7 +149,7 @@ input, select, textarea {
 
 .button:hover {
   border-color: var(--border-hover);
-  background: var(--ground-alt);
+  background: var(--ground);
 }
 
 .button:active {
@@ -179,26 +177,16 @@ input, select, textarea {
 }
 
 .button.secondary:hover {
-  background: #e8dccf;
-}
-
-.button.danger {
-  background: var(--danger-light);
-  color: var(--danger);
-  border: none;
-}
-
-.button.danger:hover {
-  background: #f5dcd9;
+  background: #5a3a26;
 }
 
 .input {
   flex: 1;
-  padding: 10px 14px;
-  font-size: 16px;
+  padding: 8px 12px;
+  font-size: 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--ground);
+  border-radius: 6px;
+  background: var(--ground-alt);
   color: var(--ink);
   transition: all var(--transition);
 }
@@ -211,13 +199,22 @@ input, select, textarea {
 
 .label {
   display: block;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 /* ---------- Animations ---------- */
+.panel-in {
+  animation: fadeInOut 280ms ease-out;
+}
+
+@keyframes fadeInOut {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 @keyframes popIn {
   0% { transform: scale(0.55); opacity: 0; }
   70% { transform: scale(1.12); }
@@ -246,15 +243,6 @@ input, select, textarea {
   animation: slideIn 250ms ease-out;
 }
 
-@keyframes fadeInOut {
-  0% { opacity: 0; transform: scale(0.95); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-.panel-in {
-  animation: fadeInOut 280ms ease-out;
-}
-
 @keyframes celebrate {
   0% { transform: scale(1) rotate(0); }
   25% { transform: scale(1.1) rotate(-4deg); }
@@ -266,21 +254,92 @@ input, select, textarea {
   animation: celebrate 600ms ease-in-out;
 }
 
-/* ---------- Responsive board: never stretched ---------- */
+/* ---------- Dark board ---------- */
 .board-wrap {
   width: 100%;
   max-width: 100%;
   margin: 0 auto;
 }
 
-/* PC: board fills right column nicely */
 @media (min-width: 641px) {
   .board-wrap {
     max-width: 520px;
   }
 }
 
-/* ---------- Notation slider (mobile top) ---------- */
+.mini-board {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground-alt);
+  padding: 5px;
+  box-shadow: var(--shadow);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.mini-board.active {
+  border-color: var(--board-highlight);
+  box-shadow: 0 0 0 3px var(--board-highlight);
+}
+
+.mini-board.won {
+  background: var(--ground-alt);
+  box-shadow: none;
+}
+
+.won-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(1.8rem, 10vw, 3rem);
+  font-weight: 900;
+  pointer-events: none;
+  opacity: 0.15;
+  transition: opacity var(--transition);
+}
+
+.cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(0.9rem, 4vw, 1.5rem);
+  font-weight: 800;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell.x { color: var(--danger); }
+.cell.o { color: var(--success); }
+.cell.filled { background: var(--ground-alt); color: inherit; }
+
+.cell.won-cell {
+  opacity: 0.45;
+}
+
+/* Board rank/file labels */
+.board-labels {
+  display: flex;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-faint);
+  margin-top: 6px;
+  justify-content: center;
+}
+
+/* Notation chips */
 .notation-slider {
   display: flex;
   gap: 6;
@@ -312,71 +371,67 @@ input, select, textarea {
   border-color: var(--accent);
 }
 
-.mini-board {
-  position: relative;
-  aspect-ratio: 1;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--ground);
-  padding: 6px;
-  box-shadow: var(--shadow);
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.mini-board.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-light), var(--shadow);
-}
-
-.mini-board.won {
-  background: var(--ground-alt);
-  box-shadow: none;
-}
-
-.won-mark {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: clamp(2.2rem, 14vw, 4.5rem);
-  font-weight: 900;
-  pointer-events: none;
-  opacity: 0.14;
-  transition: opacity var(--transition);
-}
-
-.cell {
-  aspect-ratio: 1;
+/* Connection banner */
+.connection-banner {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: clamp(1.1rem, 5.5vw, 1.9rem);
-  font-weight: 800;
-  background: transparent;
-  color: var(--ink-faint);
-  border: 1px solid var(--border);
+  gap: 8;
+  margin-bottom: 8;
+  padding: 7px 12px;
   border-radius: 6px;
-  cursor: pointer;
-  transition: all 120ms ease;
-  -webkit-tap-highlight-color: transparent;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.cell:disabled {
-  cursor: default;
+.local-mode {
+  background: var(--success-light);
+  color: var(--success);
 }
 
-.cell.x { color: var(--danger); }
-.cell.o { color: var(--success); }
-.cell.filled { background: var(--ground-alt); color: inherit; }
-
-.cell.won-cell {
-  opacity: 0.45;
+.online-mode {
+  background: var(--success-light);
+  color: var(--success);
 }
 
-/* ---------- Mobile: stack, no scroll ---------- */
+.offline-mode {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+/* PC: left board bigger, right sidebar */
+@media (min-width: 641px) {
+  #root {
+    flex-direction: row;
+    gap: 20;
+    max-width: 1100px;
+  }
+  .board-wrap {
+    max-width: 520px;
+  }
+  .moves-list {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px;
+    background: var(--ground-alt);
+  }
+  .move-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+  }
+  .move-row.current {
+    background: var(--accent-light);
+    color: var(--accent);
+    font-weight: 700;
+  }
+}
+
+/* Mobile: notation slider top, board below, chat below */
 @media (max-width: 640px) {
   html, body, #root {
     padding: 10px;
@@ -385,11 +440,8 @@ input, select, textarea {
     justify-content: flex-start;
     padding-top: 10px;
   }
-  .card {
-    padding: 16px;
-  }
-  h1 { font-size: 24px; }
-  h2 { font-size: 20px; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 18px; }
   .board-wrap {
     max-width: 100%;
   }
@@ -398,10 +450,10 @@ input, select, textarea {
 /* ---------- Playback panel ---------- */
 .playback-wrap {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--ground-alt);
   padding: 12px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .playback-bar {
@@ -424,52 +476,38 @@ input, select, textarea {
   font-weight: 600;
 }
 
-.moves-list {
-  max-height: 140px;
+/* ---------- Chat ---------- */
+.chat-wrap {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground-alt);
+  padding: 10;
+  margin-bottom: 10;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-messages {
+  height: 200px;
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 6px;
-  background: var(--ground);
-}
-
-.move-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 8px;
-  font-size: 12px;
-  border-radius: 4px;
-  margin-bottom: 2px;
-}
-
-.move-row.current {
-  background: var(--accent-light);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.connection-banner {
-  display: flex;
-  align-items: center;
-  gap: 8;
+  padding: 10;
   margin-bottom: 10;
-  padding: 7px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  background: var(--ground);
+  display: flex;
+  flex-direction: column-reverse;
 }
 
-.local-mode {
-  background: var(--success-light);
-  color: var(--success);
+.msg-row {
+  margin-bottom: 8;
+  padding-bottom: 6;
+  border-bottom: 1px solid var(--border);
+  animation: slideIn 250ms ease-out;
 }
 
-.online-mode {
-  background: var(--success-light);
-  color: var(--success);
-}
-
-.offline-mode {
-  background: var(--danger-light);
-  color: var(--danger);
+.msg-author {
+  font-size: 11px;
+  opacity: 0.6;
+  margin-bottom: 2px;
 }
