@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { Game, Player, Square, Message, MoveRecord } from '../types'
 
@@ -43,7 +43,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   // Local hotseat state
   const [localSquares, setLocalSquares] = useState<Square[]>(Array(81).fill(null))
   const [localBW, setLocalBW] = useState<(Player | 'draw' | null)[]>(Array(9).fill(null))
-  const localActive = useRef<number | null>(null)
   const [localScores, setLocalScores] = useState({ X: 0, O: 0 })
 
   // Playback state
@@ -207,12 +206,17 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       if (macroWinner(localBW) != null || localSquares.every(Boolean)) return false
       if (localSquares[cell]) return false
       const b = boardOf(cell)
-      if (localActive.current === null) return true
-      const done = localBW[localActive.current] != null
-      const full = localSquares.slice(localActive.current * 9, (localActive.current + 1) * 9).every(Boolean)
-      return !(b !== localActive.current && !done && !full)
+      // Compute active board from last move in history
+      const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null
+      const lastCell = lastMove?.cell ?? null
+      if (lastCell === null) return true // first move, anywhere playable
+      const activeB = cellInBoard(lastCell)
+      const done = localBW[activeB] != null
+      const full = localSquares.slice(activeB * 9, (activeB + 1) * 9).every(Boolean)
+      if (done || full) return true // target board won/full → play anywhere
+      return b === activeB
     },
-    [localSquares, localBW],
+    [localSquares, localBW, moveHistory],
   )
 
   const localHandleClick = (cell: number) => {
@@ -225,15 +229,9 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     const sw = smallWinner(next.slice(b * 9, (b + 1) * 9))
     if (sw) nextBW[b] = sw
 
-    let nextActive: number | null = cellInBoard(cell)
-    const targetDone = nextBW[nextActive] != null
-    const targetFull = next.slice(nextActive * 9, (nextActive + 1) * 9).every(Boolean)
-    if (targetDone || targetFull) nextActive = null
-
     const mw2 = macroWinner(nextBW)
     setLocalSquares(next)
     setLocalBW(nextBW)
-    localActive.current = nextActive
     setMoveHistory([...moveHistory, { cell, player: turn, ts: new Date().toISOString() }])
     setAnimatedCell(cell)
     setTimeout(() => setAnimatedCell(null), 250)
@@ -469,7 +467,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 <button className="button secondary" onClick={() => {
                   setLocalSquares(Array(81).fill(null))
                   setLocalBW(Array(9).fill(null))
-                  localActive.current = null
                   setLocalScores({ X: 0, O: 0 })
                   setMoveHistory([])
                   setPlaybackIndex(null)
