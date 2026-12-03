@@ -174,13 +174,13 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null
       const lastCell = lastMove?.cell ?? null
       if (lastCell === null) return null
-      const b = boardOf(lastCell)
+      const b = cellInBoard(lastCell)
       const done = localBW[b] != null
       const full = localSquares.slice(b * 9, (b + 1) * 9).every(Boolean)
       return (done || full) ? null : b
     }
     if (lastCell === null) return null
-    const b = boardOf(lastCell)
+    const b = cellInBoard(lastCell)
     const done = effectiveBW[b] != null
     const full = effectiveSquares.slice(b * 9, (b + 1) * 9).every(Boolean)
     return (done || full) ? null : b
