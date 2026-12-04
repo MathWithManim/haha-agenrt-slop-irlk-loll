@@ -44,9 +44,11 @@ function getWorker(): Worker {
       const { type, payload } = e.data as { type: string; payload: any }
       if (type === 'READY') {
         workerReady = true
+        initResolve?.()
       } else if (type === 'ERROR') {
         workerInitError = payload.error
         workerReady = false
+        initErrorFn?.(new Error(payload.error))
       } else if (type === 'ANALYZE_RESULT') {
         const resolve = workerAnalyzeResolve
         if (resolve) {
@@ -58,34 +60,26 @@ function getWorker(): Worker {
     engineWorker.onerror = (err) => {
       workerInitError = err.message
       workerReady = false
-      initReject?.(err)
     }
   }
   return engineWorker
 }
 
 let workerAnalyzeResolve: ((results: any[]) => void) | null = null
-let initReject: ((e: unknown) => void) | null = null
-
-async function initEngine(wasmUrl: string = '/engine.wasm', netUrl: string = '/net.bin'): Promise<void> {
-  if (workerReady) return
-  if (workerInitError) throw new Error(workerInitError)
-  const w = getWorker()
-  w.postMessage({ type: 'INIT', payload: { wasmUrl, netUrl } })
-  return initPromise
-}
+let initResolve: ((v: void) => void) | null = null
+let initErrorFn: ((e: unknown) => void) | null = null
 
 const initPromise = new Promise<void>((resolve, reject) => {
-  initReject = reject
-  ;(async () => {
-    try {
-      await initEngine()
-      resolve()
-    } catch (err) {
-      reject(err)
-    }
-  })()
+  initResolve = resolve
+  initErrorFn = reject
 })
+
+function initEngine(wasmUrl: string = '/engine.wasm', netUrl: string = '/net.bin'): Promise<void> {
+  if (workerReady) return Promise.resolve()
+  if (workerInitError) return Promise.reject(new Error(workerInitError))
+  getWorker().postMessage({ type: 'INIT', payload: { wasmUrl, netUrl } })
+  return initPromise
+}
 
 function analyzeMoves(moves: MoveRecord[]): Promise<any[]> {
   return new Promise((resolve) => {
@@ -410,7 +404,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
   if (loading) return <div className="card">Loading game…</div>
 
-  const isMobile = window.innerWidth < 640
   const histLen = moveHistory.length
 
   const renderCell = (cell: number) => {
@@ -471,106 +464,90 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
   return (
     <>
-      <div style={{ display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 1200, margin: '0 auto', gap: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h1 style={{ fontSize: 24 }}>Super Tic Tac Toe</h1>
+      <div className="game-screen">
+        <div className="game-header">
+          <h1 style={{ fontSize: 24, margin: 0 }}>Super Tic Tac Toe</h1>
           <button className="button" onClick={onBack} style={{ padding: '6px 12px', fontSize: 14 }}>Back to Lobby</button>
         </div>
 
-        {!isMobile ? (
-          <div style={{ display: 'flex', gap: 16, justifyContent: 'center', alignItems: 'flex-start', minHeight: 0 }}>
-            <div style={{ flex: '0 0 auto', minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-              <div className="board-wrap" style={{ width: '100%', maxWidth: 380 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, width: '100%' }}>
-                  {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
-                </div>
-                <div className="board-labels">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <span key={n}>{n}</span>)}</div>
-              </div>
-              {error && <div style={{ color: 'var(--danger)', marginTop: 10, fontSize: 13 }}>{error}</div>}
+        {/* BOARD COLUMN - always on top on phone, left on desktop */}
+        <div className="game-board-col">
+          {!finished && !isPlayback && (
+            <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', margin: 0 }}>
+              Turn: <strong>{turn}</strong> {mode === 'online' && canPlay ? '(your turn)' : ''}
+            </p>
+          )}
+          {finished && (
+            <p style={{ fontSize: 18, fontWeight: 'bold', margin: '8px 0 4px 0', textAlign: 'center', animation: 'celebrate 700ms ease-in-out' }}>
+              {winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}
+            </p>
+          )}
+          <div className="board-wrap">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, width: '100%' }}>
+              {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
             </div>
-
-            <div style={{ flex: '0 0 auto', minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {mode === 'online' && gameId && (
-                <div className="card panel-in">
-                  <p>Game ID: <code style={{ background: 'var(--ground-alt)', padding: '2px 6px', borderRadius: 4 }}>{gameId}</code></p>
-                  <p>You are: <strong>{myPlayer || 'spectator'}</strong></p>
-                  {!finished && !isPlayback && <p>Turn: <strong>{turn}</strong> {canPlay ? '(your turn)' : ''}</p>}
-                  {finished && <p style={{ fontSize: 18, fontWeight: 'bold', marginTop: 8, animation: 'celebrate 700ms ease-in-out' }}>{winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}</p>}
-                </div>
-              )}
-              {mode === 'local' && (
-                <div className="card panel-in">
-                  <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 4 }}>Hotseat — share the device</p>
-                  <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 6 }}>
-                    <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>X: {scores.X}</span>
-                    <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>O: {scores.O}</span>
-                  </div>
-                  {!finished && <p style={{ fontSize: 13, color: 'var(--ink-faint)', marginTop: 10 }}>Play in the highlighted board. The cell you pick sends your opponent there.</p>}
-                  <button className="button secondary" onClick={resetLocal} style={{ marginTop: 8, padding: '6px 12px', fontSize: 14 }}>Reset Game</button>
-                  <button className="button secondary" onClick={resign} style={{ marginTop: 6, padding: '6px 12px', fontSize: 14 }}>Resign</button>
-                </div>
-              )}
-              {histLen > 0 && <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>}
-              {playbackIndex !== null && (
-                <div className="playback-wrap panel-in">
-                  <div className="playback-bar">
-                    <button className="button" onClick={stepBack} disabled={playbackIndex === 0} style={{ padding: '6px 10px', fontSize: 13 }}>← Back</button>
-                    <span className="playback-counter">Move {playbackIndex + 1} of {histLen}</span>
-                    <button className="button" onClick={stepForward} disabled={playbackIndex === histLen - 1} style={{ padding: '6px 10px', fontSize: 13 }}>Forward →</button>
-                  </div>
-                  <button className="button primary" onClick={gotoLatest} style={{ marginTop: 8, width: '100%', fontSize: 13 }}>Latest</button>
-                </div>
-              )}
-              {mode === 'online' && (
-                <div className="card panel-in" style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
-                  <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
-                  <div className="chat-messages">{messages.slice().reverse().map((m) => (
-                    <div key={m.id} className="msg-row"><div className="msg-author">{m.author.slice(0, 8)}…</div><div>{m.content}</div></div>
-                  ))}</div>
-                  <form onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!chatInput.trim()) return
-                    supabase.from('messages').insert({ game_id: gameId, author: clientId, content: chatInput.trim() }).then(() => setChatInput(''))
-                  }} style={{ display: 'flex', gap: 6 }}>
-                    <input className="input" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Type a message…" />
-                    <button type="submit" className="button primary" style={{ padding: '8px 14px', fontSize: 14 }}>Send</button>
-                  </form>
-                </div>
-              )}
-            </div>
+            <div className="board-labels">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <span key={n}>{n}</span>)}</div>
           </div>
-        ) : (
-          <div>
-            {!finished && !isPlayback && <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', margin: 0 }}>Turn: <strong>{turn}</strong> {mode === 'online' && canPlay ? '(your turn)' : ''}</p>}
-            {finished && <p style={{ fontSize: 18, fontWeight: 'bold', margin: '8px 0 4px 0', textAlign: 'center', animation: 'celebrate 700ms ease-in-out' }}>{winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}</p>}
-            <div className="board-wrap" style={{ width: '100%', maxWidth: '100%', marginTop: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, width: '100%' }}>
-                {Array.from({ length: 9 }).map((_, bi) => renderMiniBoard(bi))}
-              </div>
-            </div>
-          </div>
-        )}
+          {error && <div style={{ color: 'var(--danger)', marginTop: 10, fontSize: 13 }}>{error}</div>}
+        </div>
 
-        <div className="card panel-in" style={{ padding: 14, marginTop: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        {/* SIDEBAR COLUMN */}
+        <div className="game-side-col">
+          {mode === 'online' && gameId && (
+            <div className="card panel-in">
+              <p style={{ margin: 0 }}>Game ID: <code style={{ background: 'var(--ground-alt)', padding: '2px 6px', borderRadius: 4 }}>{gameId}</code></p>
+              <p style={{ margin: '6px 0 0 0' }}>You are: <strong>{myPlayer || 'spectator'}</strong></p>
+            </div>
+          )}
+          {mode === 'local' && (
+            <div className="card panel-in">
+              <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 6 }}>Hotseat — share the device · X: {scores.X} · O: {scores.O}</p>
+              <button className="button secondary" onClick={resetLocal} style={{ padding: '6px 12px', fontSize: 13 }}>Reset Game</button>
+              <button className="button secondary" onClick={resign} style={{ marginLeft: 6, padding: '6px 12px', fontSize: 13 }}>Resign</button>
+            </div>
+          )}
+          {histLen > 0 && <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>}
+          {playbackIndex !== null && (
+            <div className="playback-wrap panel-in">
+              <div className="playback-bar">
+                <button className="button" onClick={stepBack} disabled={playbackIndex === 0} style={{ padding: '6px 10px', fontSize: 13 }}>← Back</button>
+                <span className="playback-counter">Move {playbackIndex + 1} of {histLen}</span>
+                <button className="button" onClick={stepForward} disabled={playbackIndex === histLen - 1} style={{ padding: '6px 10px', fontSize: 13 }}>Forward →</button>
+              </div>
+              <button className="button primary" onClick={gotoLatest} style={{ marginTop: 8, width: '100%', fontSize: 13 }}>Latest</button>
+            </div>
+          )}
+          {mode === 'online' && (
+            <div className="card panel-in chat-card">
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
+              <div className="chat-messages">{messages.slice().reverse().map((m) => (
+                <div key={m.id} className="msg-row"><div className="msg-author">{m.author.slice(0, 8)}…</div><div>{m.content}</div></div>
+              ))}</div>
+              <form onSubmit={(e) => {
+                e.preventDefault()
+                if (!chatInput.trim()) return
+                supabase.from('messages').insert({ game_id: gameId, author: clientId, content: chatInput.trim() }).then(() => setChatInput(''))
+              }} style={{ display: 'flex', gap: 6 }}>
+                <input className="input" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Type a message…" />
+                <button type="submit" className="button primary" style={{ padding: '8px 14px', fontSize: 14 }}>Send</button>
+              </form>
+            </div>
+          )}
+        </div>
+
+        {/* MOVES CARD */}
+        <div className="card panel-in moves-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>Moves</h2>
             {histLen > 0 && <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 10px', fontSize: 12 }}>Latest</button>}
           </div>
           {histLen === 0 ? <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 13, textAlign: 'center' }}>No moves yet</p> : (
-            <>
-              <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>
-              {playbackIndex !== null && (
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
-                  <button className="button" onClick={stepBack} disabled={playbackIndex === 0} style={{ padding: '6px 12px', fontSize: 13 }}>← Back</button>
-                  <span className="playback-counter">Move {playbackIndex + 1} of {histLen}</span>
-                  <button className="button" onClick={stepForward} disabled={playbackIndex === histLen - 1} style={{ padding: '6px 12px', fontSize: 13 }}>Forward →</button>
-                </div>
-              )}
-            </>
+            <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 10, paddingBottom: 20 }}>
+        {/* ACTION BAR */}
+        <div className="action-bar">
           <button className="button secondary" onClick={stepBack} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>← Back</button>
           <button className="button secondary" onClick={stepForward} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>Forward →</button>
           {mode === 'local' && (
@@ -581,9 +558,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
             </>
           )}
           {mode === 'online' && (
-            <>
-              <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
-            </>
+            <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
           )}
         </div>
       </div>
@@ -595,45 +570,25 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
               <h2 style={{ margin: 0, fontSize: 20 }}>Game Review</h2>
               <button className="button" onClick={closeReview} style={{ padding: '6px 12px', fontSize: 14 }}>Close</button>
             </div>
-
             {engineError && (
               <div style={{ color: 'var(--danger)', fontSize: 12, marginBottom: 10, padding: 8, background: 'var(--danger-light)', borderRadius: 4 }}>
-                Engine unavailable: {engineError}<br />
-                Drop engine.wasm + net.bin into public/ and rebuild.
+                Engine unavailable: {engineError}<br />Drop engine.wasm + net.bin into public/ and rebuild.
               </div>
             )}
             {!engineReady && !engineError && (
-              <div style={{ color: 'var(--ink-muted)', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>
-                Loading engine…
-              </div>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>Loading engine…</div>
             )}
-
-            <div style={{ color: 'var(--ink-muted)', fontSize: 13, marginBottom: 14 }}>
-              Move-by-move breakdown with engine eval. Eval bar shows side-to-move's advantage (-1 to +1).
-            </div>
-
+            <div style={{ color: 'var(--ink-muted)', fontSize: 13, marginBottom: 14 }}>Move-by-move breakdown with engine eval. Eval bar shows side-to-move's advantage (-1 to +1).</div>
             {engineReady && !isAnalyzing && analysis === null && (
-              <button className="button primary" onClick={handleAnalyze} style={{ width: '100%', marginBottom: 12 }}>
-                Analyze Game
-              </button>
+              <button className="button primary" onClick={handleAnalyze} style={{ width: '100%', marginBottom: 12 }}>Analyze Game</button>
             )}
-
             {isAnalyzing && (
-              <div style={{ color: 'var(--ink-muted)', fontSize: 12, textAlign: 'center', marginBottom: 10 }}>
-                Analyzing moves…
-              </div>
+              <div style={{ color: 'var(--ink-muted)', fontSize: 12, textAlign: 'center', marginBottom: 10 }}>Analyzing moves…</div>
             )}
-
             <div style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, padding: 10, background: 'var(--ground-alt)' }}>
               {analysis === null ? (
-                <div style={{ color: 'var(--ink-muted)', fontSize: 12, padding: 20, textAlign: 'center' }}>
-                  No analysis yet. Click "Analyze Game" to run the engine.
-                </div>
-              ) : (
-                <div>
-                  {analysis.map((a, i) => <AnalysisRow key={i} a={a} />)}
-                </div>
-              )}
+                <div style={{ color: 'var(--ink-muted)', fontSize: 12, padding: 20, textAlign: 'center' }}>No analysis yet. Click "Analyze Game" to run the engine.</div>
+              ) : <div>{analysis.map((a, i) => <AnalysisRow key={i} a={a} />)}</div>}
             </div>
           </div>
         </div>
