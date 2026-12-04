@@ -170,17 +170,10 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     return (done || full) ? null : b
   })()
 
-  const turn = mode === 'local'
-    ? (moveHistory.length % 2 === 0 ? 'X' : 'O')
-    : (effectiveHist.length % 2 === 0 ? 'X' : 'O')
-
-  const localMw = macroWinner(localBW)
-  const localFinished = localMw != null || localSquares.every(Boolean)
-  const localWinnerState = localFinished ? (localMw ?? (localSquares.every(Boolean) ? 'draw' : null)) : null
-
-  const mw = mode === 'local' ? localMw : macroWinner(effectiveBW)
-  const finished = mode === 'local' ? localFinished : (mw != null || effectiveSquares.every(Boolean))
-  const winner = mode === 'local' ? localWinnerState : (finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null)
+  const turn = effectiveHist.length % 2 === 0 ? 'X' : 'O'
+  const mw = macroWinner(effectiveBW)
+  const finished = mw != null || effectiveSquares.every(Boolean)
+  const winner = finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null
 
   const myTurn = mode === 'online' ? turn === myPlayer && !finished && !isPlayback : true
   const canPlay = mode === 'online' ? myTurn && !isPlayback : !finished && !isPlayback
@@ -188,19 +181,20 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   // ---------- Local move ----------
   const localPlayable = useCallback(
     (cell: number) => {
+      if (isPlayback) return false
       if (macroWinner(localBW) != null || localSquares.every(Boolean)) return false
       if (localSquares[cell]) return false
       const b = boardOf(cell)
-      const lastMove = moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : null
-      const lastCell = lastMove?.cell ?? null
-      if (lastCell === null) return true
+      if (moveHistory.length === 0) return true
+      const lastMove = moveHistory[moveHistory.length - 1]
+      const lastCell = lastMove.cell
       const activeB = cellInBoard(lastCell)
       const done = localBW[activeB] != null
       const full = localSquares.slice(activeB * 9, (activeB + 1) * 9).every(Boolean)
       if (done || full) return true
       return b === activeB
     },
-    [localSquares, localBW, moveHistory],
+    [localSquares, localBW, moveHistory, isPlayback],
   )
 
   const localHandleClick = (cell: number) => {
@@ -313,11 +307,11 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const histLen = moveHistory.length
 
   const renderCell = (cell: number) => {
-    const sq = mode === 'local' ? localSquares[cell] : effectiveSquares[cell]
+    const sq = effectiveSquares[cell]
     const boardIdx = boardOf(cell)
     const isPlayable =
       mode === 'local' ? localPlayable(cell) : onlinePlayable(cell)
-    const boardWon = mode === 'local' ? localBW[boardIdx] : effectiveBW[boardIdx]
+    const boardWon = effectiveBW[boardIdx] != null
     const isWonCell = boardWon != null || !!sq
     const isLast = cell === animatedCell
     return (
@@ -333,8 +327,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   }
 
   const renderMiniBoard = (bi: number) => {
-    const boardWon = mode === 'local' ? localBW[bi] : effectiveBW[bi]
-    const won = boardWon != null
+    const boardWon = effectiveBW[bi] != null
+    const won = boardWon
     const active = activeBoard === bi && !won && canPlay
     return (
       <div
@@ -342,8 +336,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         className={`mini-board ${won ? 'won' : ''} ${active ? 'active' : ''}`}
       >
         {won && (
-          <div className="won-mark win-celebrate" style={{ color: boardWon === 'X' ? 'var(--danger)' : 'var(--success)' }}>
-            {boardWon}
+          <div className="won-mark win-celebrate" style={{ color: effectiveBW[bi] === 'X' ? 'var(--danger)' : 'var(--success)' }}>
+            {effectiveBW[bi]}
           </div>
         )}
         {Array.from({ length: 9 }).map((_, ci) => renderCell(bi * 9 + ci))}
@@ -354,8 +348,9 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const notationChip = (m: MoveRecord, i: number) => {
     const isCurrent = i === playbackIndex
     return (
-      <span
+      <button
         key={i}
+        type="button"
         onClick={() => gotoIndex(i)}
         style={{
           display: 'inline-block',
@@ -372,7 +367,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         }}
       >
         {i + 1}. {m.player} {notation(m.cell)}
-      </span>
+      </button>
     )
   }
 
