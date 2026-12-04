@@ -45,19 +45,21 @@ const CLASS_LABELS: Record<MoveClassification, string> = {
 
 function EvalBar({ xAdvantage }: { xAdvantage: number }) {
   const v = Math.max(-1, Math.min(1, xAdvantage))
-  const pct = ((v + 1) / 2) * 100
+  // Vertical bar: O (red) fills from bottom, X (green) fills from top
+  const xPct = ((v + 1) / 2) * 100
   return (
-    <div style={{ width: '100%', maxWidth: 440, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-muted)', marginBottom: 5 }}>
-        <span>O</span><span>EVALUATION</span><span>X</span>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', minHeight: 200 }}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>X</span>
+      <div style={{ position: 'relative', width: 20, flex: 1, minHeight: 180, background: 'var(--danger)', borderRadius: 4, overflow: 'hidden', border: '1px solid #222' }}>
+        {/* X (green) fills from top down */}
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${xPct}%`, background: 'var(--success)', transition: 'height 300ms ease' }} />
+        {/* marker line */}
+        <div style={{ position: 'absolute', top: `${xPct}%`, left: 0, right: 0, height: 3, background: '#fff', transform: 'translateY(-1px)', transition: 'top 300ms ease' }} />
       </div>
-      <div style={{ position: 'relative', height: 18, background: 'var(--danger)', borderRadius: 9, overflow: 'hidden', border: '1px solid #222' }}>
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${pct}%`, background: 'var(--success)', transition: 'width 300ms ease' }} />
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pct}%`, width: 3, background: '#fff', transform: 'translateX(-1px)', transition: 'left 300ms ease' }} />
-      </div>
-      <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-faint)', marginTop: 4 }}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--danger)' }}>O</span>
+      <span style={{ fontSize: 11, color: 'var(--ink-faint)', writingMode: 'vertical-rl' }}>
         {v >= 0 ? `X +${v.toFixed(2)}` : `O +${Math.abs(v).toFixed(2)}`}
-      </div>
+      </span>
     </div>
   )
 }
@@ -200,9 +202,17 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
         </div>
       )}
 
-      {/* Board + eval bar */}
-      <ReviewBoard moves={moves} upTo={currentIdx} />
-      {analysis && <EvalBar xAdvantage={xAdvantage} />}
+      {/* Board + vertical eval bar on the right */}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'stretch', justifyContent: 'center', width: '100%', maxWidth: 500, margin: '0 auto' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <ReviewBoard moves={moves} upTo={currentIdx} />
+        </div>
+        {analysis && (
+          <div style={{ flex: '0 0 24px' }}>
+            <EvalBar xAdvantage={xAdvantage} />
+          </div>
+        )}
+      </div>
 
       {/* Move navigation */}
       {moves.length > 0 && (
