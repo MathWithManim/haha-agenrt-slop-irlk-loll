@@ -28,3 +28,22 @@ export interface Message {
   content: string
   created_at: string
 }
+
+export type MoveClassification = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+
+export interface MoveAnalysis {
+  index: number
+  san: string
+  player: 'X' | 'O'
+  cell: number
+  valueBefore: number
+  valueAfter: number
+  drop: number
+  classification: MoveClassification
+}
+
+export interface EngineAnalysis {
+  analyses: MoveAnalysis[]
+  ready: boolean
+  error: string | null
+}
