@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { Game, Player, Square, Message, MoveRecord, MoveClassification, MoveAnalysis } from '../types'
+import { Game, Player, Square, Message, MoveRecord } from '../types'
 
 const WIN_LINES = [
   [0, 1, 2],
@@ -33,131 +33,7 @@ function notation(cell: number) {
   return `${Math.floor(cell / 9) + 1}-${(cell % 9) + 1}`
 }
 
-let engineWorker: Worker | null = null
-let workerReady = false
-let workerInitError: string | null = null
-
-function getWorker(): Worker {
-  if (!engineWorker) {
-    engineWorker = new Worker(new URL('./engineWorker.ts', import.meta.url))
-    engineWorker.onmessage = (e: MessageEvent) => {
-      const { type, payload } = e.data as { type: string; payload: any }
-      if (type === 'READY') {
-        workerReady = true
-        initResolve?.()
-      } else if (type === 'ERROR') {
-        workerInitError = payload.error
-        workerReady = false
-        initErrorFn?.(new Error(payload.error))
-      } else if (type === 'ANALYZE_RESULT') {
-        const resolve = workerAnalyzeResolve
-        if (resolve) {
-          workerAnalyzeResolve = null
-          resolve(payload.results)
-        }
-      }
-    }
-    engineWorker.onerror = (err) => {
-      workerInitError = err.message
-      workerReady = false
-    }
-  }
-  return engineWorker
-}
-
-let workerAnalyzeResolve: ((results: any[]) => void) | null = null
-let initResolve: ((v: void) => void) | null = null
-let initErrorFn: ((e: unknown) => void) | null = null
-
-const initPromise = new Promise<void>((resolve, reject) => {
-  initResolve = resolve
-  initErrorFn = reject
-})
-
-function initEngine(wasmUrl: string = '/engine.wasm', netUrl: string = '/net.bin'): Promise<void> {
-  if (workerReady) return Promise.resolve()
-  if (workerInitError) return Promise.reject(new Error(workerInitError))
-  getWorker().postMessage({ type: 'INIT', payload: { wasmUrl, netUrl } })
-  return initPromise
-}
-
-function analyzeMoves(moves: MoveRecord[]): Promise<any[]> {
-  return new Promise((resolve) => {
-    workerAnalyzeResolve = resolve
-    getWorker().postMessage({ type: 'ANALYZE', payload: { moves } })
-  })
-}
-
-function classifyDrop(drop: number): MoveClassification {
-  if (drop <= 0.1) return 'best'
-  if (drop <= 0.25) return 'excellent'
-  if (drop < 0.5) return 'good'
-  if (drop < 0.8) return 'inaccuracy'
-  if (drop < 1.2) return 'mistake'
-  return 'blunder'
-}
-
-const CLASS_LABELS: Record<MoveClassification, string> = {
-  best: 'Best',
-  excellent: 'Excellent',
-  good: 'Good',
-  inaccuracy: 'Inaccuracy',
-  mistake: 'Mistake',
-  blunder: 'Blunder',
-}
-
-function EvalBar({ xAdvantage }: { xAdvantage: number }) {
-  const v = Math.max(-1, Math.min(1, xAdvantage))
-  const pct = ((v + 1) / 2) * 100
-  return (
-    <div style={{ width: '100%', maxWidth: 380, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--ink-muted)', marginBottom: 4 }}>
-        <span>O</span>
-        <span>EVAL</span>
-        <span>X</span>
-      </div>
-      <div style={{ position: 'relative', height: 14, background: 'var(--danger)', borderRadius: 7, overflow: 'hidden', border: '1px solid #222' }}>
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${pct}%`, background: 'var(--success)' }} />
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pct}%`, width: 2, background: '#fff', transform: 'translateX(-1px)' }} />
-      </div>
-      <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--ink-faint)', marginTop: 3 }}>
-        {(v >= 0 ? 'X +' : 'O +') + Math.abs(v).toFixed(2)}
-      </div>
-    </div>
-  )
-}
-
-function AnalysisRow({ a }: { a: any }) {
-  const pct = Math.max(0, Math.min(100, ((a.valueBefore + 1) / 2) * 100))
-  const barColor = a.valueBefore > 0 ? 'var(--success)' : 'var(--danger)'
-  const cls = CLASS_LABELS[a.classification as MoveClassification]
-  const clsColor: Record<MoveClassification, string> = {
-    best: 'var(--success)',
-    excellent: '#7cb342',
-    good: '#ffb300',
-    inaccuracy: '#fb8c00',
-    mistake: '#e64a19',
-    blunder: 'var(--danger)',
-  }
-
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: 12, alignItems: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontWeight: 600, color: a.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>{a.player}</span>
-        <span style={{ fontSize: 11, color: 'var(--ink-faint)', marginLeft: 4 }}>{a.san}</span>
-      </div>
-      <div style={{ width: 70, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <div style={{ width: 44, height: 6, background: '#3a3a3a', borderRadius: 3, overflow: 'hidden', border: '1px solid #222' }}>
-          <div style={{ width: `${pct}%`, height: '100%', background: barColor }} />
-        </div>
-        <span style={{ fontSize: 10, color: 'var(--ink-muted)', minWidth: 24, textAlign: 'right' }}>{a.valueBefore >= 0 ? '+' : ''}{a.valueBefore.toFixed(2)}</span>
-      </div>
-      <span style={{ fontSize: 11, color: clsColor[a.classification as MoveClassification], fontWeight: 600 }}>{cls}</span>
-    </div>
-  )
-}
-
-export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; onBack: () => void; mode: 'online' | 'local' }) {
+export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?: string; onBack: () => void; mode: 'online' | 'local'; onReview: (moves: MoveRecord[], result: string) => void }) {
   const [game, setGame] = useState<Game | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(true)
@@ -174,14 +50,9 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const [playbackIndex, setPlaybackIndex] = useState<number | null>(null)
   const [animatedCell, setAnimatedCell] = useState<number | null>(null)
 
-  const [showReview, setShowReview] = useState(false)
   const [showOptions, setShowOptions] = useState(false)
   const [showResign, setShowResign] = useState(false)
   const [resignWinner, setResignWinner] = useState<Player>('O')
-  const [analysis, setAnalysis] = useState<MoveAnalysis[] | null>(null)
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [engineReady, setEngineReady] = useState(false)
-  const [engineError, setEngineError] = useState<string | null>(null)
 
   const clientId = localStorage.getItem('ttt_client') || crypto.randomUUID()
   localStorage.setItem('ttt_client', clientId)
@@ -210,10 +81,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const mw = macroWinner(effectiveBW)
   const finished = mw != null || effectiveSquares.every(Boolean)
   const winner = finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null
-
-  // Eval bar: from analysis at current position, converted to X's perspective
-  const currentAnalysis = analysis && analysis.length > 0 ? analysis[Math.min(playbackIndex ?? analysis.length - 1, analysis.length - 1)] : null
-  const xAdvantage = currentAnalysis ? (currentAnalysis.player === 'X' ? currentAnalysis.valueBefore : -currentAnalysis.valueBefore) : 0
 
   const canPlay = mode === 'online' ? turn === myPlayer && !finished && !isPlayback : !finished && !isPlayback
 
@@ -269,13 +136,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
   }, [mode, gameId])
-
-  useEffect(() => {
-    initEngine().then(() => setEngineReady(true)).catch((err) => {
-      setEngineError(String(err))
-      setEngineReady(false)
-    })
-  }, [])
 
   const localHandleClick = (cell: number) => {
     if (isPlayback || finished || squares[cell]) return
@@ -368,49 +228,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     }
   }
 
-  const handleAnalyze = async () => {
-    if (!engineReady || isAnalyzing || moveHistory.length === 0) return
-    setIsAnalyzing(true)
-    setAnalysis(null)
-    try {
-      const results = await analyzeMoves(moveHistory)
-      const analyses: MoveAnalysis[] = results.map((r: any, i: number) => {
-        if (r.error || r.result !== null) {
-          return {
-            index: i,
-            san: `${moveHistory[i]?.player ?? '?'} ${notation(moveHistory[i]?.cell ?? 0)}`,
-            player: moveHistory[i]?.player ?? 'X',
-            cell: moveHistory[i]?.cell ?? 0,
-            valueBefore: 0,
-            valueAfter: 0,
-            drop: 0,
-            classification: 'good',
-          }
-        }
-        const valueBefore = r.value ?? 0
-        const next = results[i + 1]
-        const valueAfter = next && next.value !== undefined ? -(next.value) : 0
-        const drop = valueBefore - valueAfter
-        return {
-          index: i,
-          san: `${moveHistory[i]?.player ?? '?'} ${notation(moveHistory[i]?.cell ?? 0)}`,
-          player: moveHistory[i]?.player ?? 'X',
-          cell: moveHistory[i]?.cell ?? 0,
-          valueBefore,
-          valueAfter,
-          drop,
-          classification: classifyDrop(drop),
-        }
-      })
-      setAnalysis(analyses)
-    } catch (err) {
-      setEngineError(String(err))
-    } finally {
-      setIsAnalyzing(false)
-    }
-  }
-
-  const closeReview = () => { setShowReview(false) }
   const openOptions = () => { setShowOptions(true) }
   const closeOptions = () => { setShowOptions(false) }
 
@@ -494,16 +311,18 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
         {/* BOARD COLUMN - always on top on phone, left on desktop */}
         <div className="game-board-col">
-          {analysis && <EvalBar xAdvantage={xAdvantage} />}
           {!finished && !isPlayback && (
             <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', margin: 0 }}>
               Turn: <strong>{turn}</strong> {mode === 'online' && canPlay ? '(your turn)' : ''}
             </p>
           )}
           {finished && (
-            <p style={{ fontSize: 18, fontWeight: 'bold', margin: '8px 0 4px 0', textAlign: 'center', animation: 'celebrate 700ms ease-in-out' }}>
-              {winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}
-            </p>
+            <>
+              <p style={{ fontSize: 18, fontWeight: 'bold', margin: '8px 0 4px 0', textAlign: 'center', animation: 'celebrate 700ms ease-in-out' }}>
+                {winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}
+              </p>
+              <button className="button primary" onClick={() => onReview(moveHistory, winner === 'draw' ? 'Draw' : `Player ${winner} wins`)} style={{ padding: '8px 16px', fontSize: 14 }}>Game Review</button>
+            </>
           )}
           <div className="board-wrap">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, width: '100%' }}>
@@ -585,37 +404,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         </div>
       </div>
 
-      {showReview && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60 }}>
-          <div className="card panel-in" style={{ maxWidth: 560, width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 20 }}>Game Review</h2>
-              <button className="button" onClick={closeReview} style={{ padding: '6px 12px', fontSize: 14 }}>Close</button>
-            </div>
-            {engineError && (
-              <div style={{ color: 'var(--danger)', fontSize: 12, marginBottom: 10, padding: 8, background: 'var(--danger-light)', borderRadius: 4 }}>
-                Engine unavailable: {engineError}<br />Drop engine.wasm + net.bin into public/ and rebuild.
-              </div>
-            )}
-            {!engineReady && !engineError && (
-              <div style={{ color: 'var(--ink-muted)', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>Loading engine…</div>
-            )}
-            <div style={{ color: 'var(--ink-muted)', fontSize: 13, marginBottom: 14 }}>Move-by-move breakdown with engine eval. Eval bar shows side-to-move's advantage (-1 to +1).</div>
-            {engineReady && !isAnalyzing && analysis === null && (
-              <button className="button primary" onClick={handleAnalyze} style={{ width: '100%', marginBottom: 12 }}>Analyze Game</button>
-            )}
-            {isAnalyzing && (
-              <div style={{ color: 'var(--ink-muted)', fontSize: 12, textAlign: 'center', marginBottom: 10 }}>Analyzing moves…</div>
-            )}
-            <div style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, padding: 10, background: 'var(--ground-alt)' }}>
-              {analysis === null ? (
-                <div style={{ color: 'var(--ink-muted)', fontSize: 12, padding: 20, textAlign: 'center' }}>No analysis yet. Click "Analyze Game" to run the engine.</div>
-              ) : <div>{analysis.map((a, i) => <AnalysisRow key={i} a={a} />)}</div>}
-            </div>
-          </div>
-        </div>
-      )}
-
       {showOptions && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60 }}>
           <div className="card panel-in" style={{ maxWidth: 420, width: '90%', padding: 24 }}>
@@ -633,7 +421,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
             <h2 style={{ margin: '0 0 8 0' }}>Player {resignWinner} Wins!</h2>
             <p style={{ color: 'var(--ink-muted)', marginBottom: 16 }}>{turn} resigned. Opponent wins by resignation.</p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <button className="button secondary" onClick={() => { setShowResign(false); setShowReview(true) }}>Game Review</button>
+              <button className="button secondary" onClick={() => { setShowResign(false); onReview(moveHistory, `Player ${resignWinner} wins by resignation`) }}>Game Review</button>
               <button className="button primary" onClick={() => { setShowResign(false); resetLocal(); onBack() }}>New Game</button>
             </div>
           </div>

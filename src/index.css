@@ -464,6 +464,27 @@ input, select, textarea {
   padding-bottom: 16px;
 }
 
+/* ---------- Game Review page ---------- */
+.review-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.review-list {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
 /* Desktop: board left, sidebar right — side by side, centered */
 @media (min-width: 860px) {
   .game-screen {

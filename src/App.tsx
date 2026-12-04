@@ -1,11 +1,25 @@
 import { useState } from 'react'
 import GameLobby from './components/GameLobby'
 import GameBoard from './components/GameBoard'
+import GameReview from './components/GameReview'
+import { MoveRecord } from './types'
 
 export default function App() {
-  const [view, setView] = useState<'lobby' | 'game'>('lobby')
+  const [view, setView] = useState<'lobby' | 'game' | 'review'>('lobby')
   const [gameId, setGameId] = useState<string | undefined>()
   const [mode, setMode] = useState<'online' | 'local'>('online')
+  const [reviewMoves, setReviewMoves] = useState<MoveRecord[]>([])
+  const [reviewResult, setReviewResult] = useState('')
+
+  if (view === 'review') {
+    return (
+      <GameReview
+        moves={reviewMoves}
+        result={reviewResult}
+        onBack={() => setView('game')}
+      />
+    )
+  }
 
   if (view === 'game') {
     return (
@@ -16,6 +30,11 @@ export default function App() {
           setView('lobby')
           setGameId(undefined)
           setMode('online')
+        }}
+        onReview={(moves, result) => {
+          setReviewMoves([...moves])
+          setReviewResult(result)
+          setView('review')
         }}
       />
     )
