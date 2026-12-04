@@ -17,7 +17,9 @@ function smallWinner(squares: Square[]): Player | 'draw' | null {
 }
 
 function notation(cell: number) {
-  return `${Math.floor(cell / 9) + 1}-${(cell % 9) + 1}`
+  const board = Math.floor(cell / 9)
+  const sq = cell % 9
+  return `${String.fromCharCode(97 + board)}${sq + 1}`
 }
 
 function classifyDrop(drop: number): MoveClassification {
@@ -79,8 +81,10 @@ function ReviewBoard({ moves, upTo }: { moves: MoveRecord[]; upTo: number }) {
                 const cell = bi * 9 + ci
                 const sq = squares[cell]
                 const isLast = cell === lastCell
+                const bg = sq === 'X' ? 'var(--danger-light)' : sq === 'O' ? 'var(--success-light)' : isLast ? 'var(--accent-light)' : 'transparent'
+                const fg = sq === 'X' ? 'var(--danger)' : sq === 'O' ? 'var(--success)' : 'var(--ink-faint)'
                 return (
-                  <div key={ci} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', aspectRatio: '1', fontSize: '1.2rem', fontWeight: 800, color: sq === 'X' ? 'var(--danger)' : sq === 'O' ? 'var(--success)' : 'var(--ink-faint)', background: isLast ? 'var(--accent-light)' : sq ? 'var(--ground-alt)' : 'transparent', borderRadius: 4, border: '1px solid var(--border)' }}>{sq}</div>
+                  <div key={ci} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', aspectRatio: '1', fontSize: '1.2rem', fontWeight: 800, color: fg, background: bg, borderRadius: 4, border: '1px solid var(--border)' }}>{sq}</div>
                 )
               })}
             </div>
@@ -172,6 +176,31 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
       )}
       {isAnalyzing && <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>Analyzing moves…</p>}
 
+      {/* Carousel on top of grid — one move = 2 plies */}
+      {moves.length > 0 && (
+        <div className="notation-slider" style={{ width: '100%', maxWidth: 440, margin: '0 auto' }}>
+          {Array.from({ length: Math.ceil(moves.length / 2) }).map((_, mi) => {
+            const ply1 = moves[mi * 2]
+            const ply2 = moves[mi * 2 + 1]
+            const isCurrent = currentIdx === mi * 2 || currentIdx === mi * 2 + 1
+            return (
+              <button key={mi} type="button" onClick={() => setSelected(mi * 2 + (ply2 ? 1 : 0))} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
+                background: isCurrent ? 'var(--accent-light)' : 'var(--ground-alt)',
+                color: isCurrent ? 'var(--accent)' : 'var(--ink)',
+                border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
+                fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer', flexShrink: 0,
+              }}>
+                <span style={{ color: 'var(--ink-faint)' }}>{mi + 1}.</span>
+                <span style={{ fontWeight: 700, color: 'var(--danger)' }}>{notation(ply1.cell)}</span>
+                {ply2 && <span style={{ fontWeight: 700, color: 'var(--success)' }}>{notation(ply2.cell)}</span>}
+                {analysis && <span style={{ fontSize: 10, color: clsColor[analysis[mi * 2]?.classification ?? 'good'] }}>{CLASS_LABELS[analysis[mi * 2]?.classification ?? 'good']}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {/* Board + eval bar */}
       <ReviewBoard moves={moves} upTo={currentIdx} />
       {analysis && <EvalBar xAdvantage={xAdvantage} />}
@@ -184,33 +213,6 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
           <button className="button" onClick={() => setSelected(Math.min(moves.length - 1, currentIdx + 1))} disabled={currentIdx === moves.length - 1} style={{ padding: '6px 12px', fontSize: 13 }}>Next →</button>
         </div>
       )}
-
-      <div className="card panel-in review-list">
-        <h2 style={{ fontSize: 18, margin: '0 0 10px 0' }}>Moves</h2>
-        {analysis === null ? (
-          <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>No analysis yet. Click "Analyze Game" to run the engine.</p>
-        ) : (
-          <div>
-            {analysis.map((a, i) => (
-              <div key={i} onClick={() => setSelected(i)} style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px',
-                borderBottom: '1px solid var(--border)', fontSize: 13, cursor: 'pointer',
-                background: i === currentIdx ? 'var(--accent-light)' : 'transparent',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ color: 'var(--ink-faint)', minWidth: 28 }}>{i + 1}.</span>
-                  <span style={{ fontWeight: 700, color: a.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>{a.player}</span>
-                  <span>{notation(a.cell)}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ color: 'var(--ink-muted)', fontSize: 12 }}>eval {a.valueBefore >= 0 ? '+' : ''}{a.valueBefore.toFixed(2)}</span>
-                  <span style={{ color: clsColor[a.classification], fontWeight: 700, fontSize: 12 }}>{CLASS_LABELS[a.classification]}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

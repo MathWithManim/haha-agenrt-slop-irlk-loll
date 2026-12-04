@@ -30,7 +30,9 @@ function macroWinner(bw: (Player | 'draw' | null)[]): Player | null {
 }
 
 function notation(cell: number) {
-  return `${Math.floor(cell / 9) + 1}-${(cell % 9) + 1}`
+  const board = Math.floor(cell / 9)
+  const sq = cell % 9
+  return `${String.fromCharCode(97 + board)}${sq + 1}`
 }
 
 export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?: string; onBack: () => void; mode: 'online' | 'local'; onReview: (moves: MoveRecord[], result: string) => void }) {
@@ -265,8 +267,15 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
       }
     }
 
+    const cellStyle: React.CSSProperties = sq === 'X'
+      ? { background: 'var(--danger-light)', color: 'var(--danger)' }
+      : sq === 'O'
+        ? { background: 'var(--success-light)', color: 'var(--success)' }
+        : {}
+
     return (
       <button key={cell} type="button" onClick={() => handleClick(cell)} disabled={isWonCell || !isPlayable}
+        style={cellStyle}
         className={`cell ${sq ? 'filled' : ''} ${sq === 'X' ? 'x' : 'o'} ${isLast ? 'cell-new' : ''} ${isWonCell ? 'won-cell' : ''}`}>
         {sq}
       </button>
@@ -288,16 +297,32 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
     )
   }
 
-  const notationChip = (m: MoveRecord, i: number) => {
-    const isCurrent = i === playbackIndex
+  // Chess-style carousel: one move = 2 plies (X then O)
+  const movePairs: Array<{ num: number; plies: Array<{ ply: number; m: MoveRecord }> }> = []
+  for (let i = 0; i < moveHistory.length; i += 2) {
+    movePairs.push({
+      num: Math.floor(i / 2) + 1,
+      plies: moveHistory.slice(i, i + 2).map((m, j) => ({ ply: i + j, m })),
+    })
+  }
+
+  const moveChip = (pair: typeof movePairs[number]) => {
+    const isCurrent = pair.plies.some(p => p.ply === playbackIndex)
     return (
-      <button key={i} type="button" onClick={() => gotoIndex(i)} style={{
-        display: 'inline-block', padding: '4px 8px', margin: '2px 4px', borderRadius: 6,
+      <button key={pair.num} type="button" onClick={() => gotoIndex(pair.plies[pair.plies.length - 1].ply)} style={{
+        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
         background: isCurrent ? 'var(--accent-light)' : 'var(--ground-alt)',
         color: isCurrent ? 'var(--accent)' : 'var(--ink)',
         border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
-        fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer',
-      }}>{i + 1}. {m.player} {notation(m.cell)}</button>
+        fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer', flexShrink: 0,
+      }}>
+        <span style={{ color: 'var(--ink-faint)' }}>{pair.num}.</span>
+        {pair.plies.map(({ ply, m }) => (
+          <span key={ply} style={{ fontWeight: 700, color: m.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>
+            {notation(m.cell)}
+          </span>
+        ))}
+      </button>
     )
   }
 
@@ -311,6 +336,13 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
 
         {/* BOARD COLUMN - always on top on phone, left on desktop */}
         <div className="game-board-col">
+          {/* Carousel slider on top of grid */}
+          {histLen > 0 && (
+            <div className="notation-slider" style={{ width: '100%' }}>
+              {movePairs.map(pair => moveChip(pair))}
+              {playbackIndex !== null && <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 8px', fontSize: 11, flexShrink: 0 }}>Latest</button>}
+            </div>
+          )}
           {!finished && !isPlayback && (
             <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', margin: 0 }}>
               Turn: <strong>{turn}</strong> {mode === 'online' && canPlay ? '(your turn)' : ''}
@@ -343,20 +375,8 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
           )}
           {mode === 'local' && (
             <div className="card panel-in">
-              <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 6 }}>Hotseat — share the device · X: {scores.X} · O: {scores.O}</p>
+              <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 6 }}>Hotseat · X: {scores.X} · O: {scores.O}</p>
               <button className="button secondary" onClick={resetLocal} style={{ padding: '6px 12px', fontSize: 13 }}>Reset Game</button>
-              <button className="button secondary" onClick={resign} style={{ marginLeft: 6, padding: '6px 12px', fontSize: 13 }}>Resign</button>
-            </div>
-          )}
-          {histLen > 0 && <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>}
-          {playbackIndex !== null && (
-            <div className="playback-wrap panel-in">
-              <div className="playback-bar">
-                <button className="button" onClick={stepBack} disabled={playbackIndex === 0} style={{ padding: '6px 10px', fontSize: 13 }}>← Back</button>
-                <span className="playback-counter">Move {playbackIndex + 1} of {histLen}</span>
-                <button className="button" onClick={stepForward} disabled={playbackIndex === histLen - 1} style={{ padding: '6px 10px', fontSize: 13 }}>Forward →</button>
-              </div>
-              <button className="button primary" onClick={gotoLatest} style={{ marginTop: 8, width: '100%', fontSize: 13 }}>Latest</button>
             </div>
           )}
           {mode === 'online' && (
@@ -377,30 +397,12 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
           )}
         </div>
 
-        {/* MOVES CARD */}
-        <div className="card panel-in moves-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>Moves</h2>
-            {histLen > 0 && <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 10px', fontSize: 12 }}>Latest</button>}
-          </div>
-          {histLen === 0 ? <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 13, textAlign: 'center' }}>No moves yet</p> : (
-            <div className="notation-slider">{moveHistory.map((m, i) => notationChip(m, i))}</div>
-          )}
-        </div>
-
         {/* ACTION BAR */}
         <div className="action-bar">
           <button className="button secondary" onClick={stepBack} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>← Back</button>
           <button className="button secondary" onClick={stepForward} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>Forward →</button>
-          {mode === 'local' && (
-            <>
-              <button className="button secondary" onClick={resign} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>Resign</button>
-              <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
-            </>
-          )}
-          {mode === 'online' && (
-            <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
-          )}
+          <button className="button secondary" onClick={resign} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>Resign</button>
+          <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
         </div>
       </div>
 
