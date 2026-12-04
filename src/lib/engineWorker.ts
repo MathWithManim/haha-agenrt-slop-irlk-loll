@@ -43,15 +43,11 @@ self.onmessage = async (e: MessageEvent) => {
       const { wasmUrl, netUrl } = payload
       const wasmResponse = await cachedFetch(wasmUrl)
       if (!wasmResponse.ok) throw new Error(`Wasm fetch failed: ${wasmResponse.status}`)
-      const wasmBytes = await wasmResponse.arrayBuffer()
-      const wasmModule = await WebAssembly.compile(wasmBytes)
-      wasmInstance = await WebAssembly.instantiate(wasmModule, {
-        env: { now_ms: () => Date.now() },
-      })
+      const wasmModule = await WebAssembly.compile(await wasmResponse.arrayBuffer())
+      wasmInstance = await WebAssembly.instantiate(wasmModule, { env: { now_ms: () => Date.now() } })
       memory = wasmInstance.exports.memory as WebAssembly.Memory
       bufferPtr = (wasmInstance.exports.buffer as Function)() as number
 
-      // Load net.bin weights
       const netResponse = await cachedFetch(netUrl)
       if (!netResponse.ok) throw new Error(`Net fetch failed: ${netResponse.status}`)
       const netBytes = await netResponse.arrayBuffer()
@@ -70,7 +66,7 @@ self.onmessage = async (e: MessageEvent) => {
 
   if (type === 'ANALYZE' && netLoaded && wasmInstance) {
     const { moves }: { moves: Array<{ cell: number; player: string; ts: string }> } = payload
-    const results: Array<{ index: number; value?: number; error?: string; result?: string }> = []
+    const results: Array<{ index: number; value?: number; bestValue?: number; playedMean?: number; error?: string }> = []
 
     for (let i = 0; i <= moves.length; i++) {
       const positionMoves = moves.slice(0, i).join(' ')
@@ -80,21 +76,28 @@ self.onmessage = async (e: MessageEvent) => {
           results.push({ index: i, error: state.error })
           continue
         }
-        let xVal = 0
         if (state.result !== null) {
-          xVal = state.result === 'X' ? 1 : state.result === 'O' ? -1 : 0
-        } else {
-          // Real MCTS search (not the raw net, which returns value 0)
-          const search = callEngine('bot', [positionMoves, 0, 0, 0, 0, 1, 300, 0].join(';'))
-          const raw = search.value ?? 0
-          xVal = state.next === 'X' ? raw : -raw
+          results.push({ index: i, value: state.result === 'X' ? 1 : state.result === 'O' ? -1 : 0 })
+          continue
         }
-        results.push({ index: i, value: xVal })
+        // think() gives per-move mean values from the network-guided search
+        const think = callEngine('think', [positionMoves, 500, 1].join(';'))
+        const moveMeans: Array<{ sq: number; mean: number }> = (think.moves ?? [])
+          .filter((m: any[]) => m[3] != null)
+          .map((m: any[]) => ({ sq: m[0], mean: m[3] as number }))
+        const bestValue = moveMeans.length > 0 ? Math.max(...moveMeans.map(m => m.mean)) : 0
+        // The move that was actually played at position i-1 (i.e. reaching this position)
+        const playedCell = i > 0 ? moves[i - 1].cell : -1
+        const playedMean = moveMeans.find(m => m.sq === playedCell)?.mean ?? bestValue
+        // Eval of current position for the side to move = root value (scaled up for visibility)
+        const raw = think.value ?? 0
+        const scaled = Math.max(-1, Math.min(1, raw * 5))
+        const xVal = state.next === 'X' ? scaled : -scaled
+        results.push({ index: i, value: xVal, bestValue, playedMean })
       } catch (err) {
         results.push({ index: i, error: String(err) })
       }
     }
-
     self.postMessage({ type: 'ANALYZE_RESULT', results })
   }
 }

@@ -23,11 +23,12 @@ function notation(cell: number) {
 }
 
 function classifyDrop(drop: number): MoveClassification {
-  if (drop <= 0.08) return 'best'
-  if (drop <= 0.18) return 'excellent'
-  if (drop <= 0.35) return 'good'
-  if (drop <= 0.6) return 'inaccuracy'
-  if (drop <= 1.0) return 'mistake'
+  // Network value spread is tiny (~0.13 between best/worst), tune accordingly
+  if (drop <= 0.005) return 'best'
+  if (drop <= 0.015) return 'excellent'
+  if (drop <= 0.035) return 'good'
+  if (drop <= 0.065) return 'inaccuracy'
+  if (drop <= 0.1) return 'mistake'
   return 'blunder'
 }
 
@@ -69,14 +70,14 @@ function ReviewBoard({ moves, upTo }: { moves: MoveRecord[]; upTo: number }) {
   const activeBoard = lastInBoard >= 0 && bw[lastInBoard] == null && squares.slice(lastInBoard * 9, (lastInBoard + 1) * 9).some(s => s === null) ? lastInBoard : -1
 
   return (
-    <div style={{ width: '100%', maxWidth: 440, margin: '0 auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+    <div className="board-wrap">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, width: '100%' }}>
         {Array.from({ length: 9 }).map((_, bi) => {
           const won = bw[bi] != null
           const active = activeBoard === bi && !won
           return (
-            <div key={bi} style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3, aspectRatio: '1', border: active ? '2px solid var(--accent)' : '1px solid var(--border)', borderRadius: 6, padding: 4, background: won ? 'var(--ground-alt)' : 'var(--ground)' }}>
-              {won && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '2rem', fontWeight: 900, opacity: 0.15, color: bw[bi] === 'X' ? 'var(--danger)' : 'var(--success)' }}>{bw[bi]}</div>}
+            <div key={bi} className={`mini-board ${won ? 'won' : ''} ${active ? 'active' : ''}`}>
+              {won && <div className="won-mark" style={{ color: bw[bi] === 'X' ? 'var(--danger)' : 'var(--success)' }}>{bw[bi]}</div>}
               {Array.from({ length: 9 }).map((_, ci) => {
                 const cell = bi * 9 + ci
                 const sq = squares[cell]
@@ -84,7 +85,7 @@ function ReviewBoard({ moves, upTo }: { moves: MoveRecord[]; upTo: number }) {
                 const bg = sq === 'X' ? 'var(--danger-light)' : sq === 'O' ? 'var(--success-light)' : isLast ? 'var(--accent-light)' : 'transparent'
                 const fg = sq === 'X' ? 'var(--danger)' : sq === 'O' ? 'var(--success)' : 'var(--ink-faint)'
                 return (
-                  <div key={ci} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', aspectRatio: '1', fontSize: '1.2rem', fontWeight: 800, color: fg, background: bg, borderRadius: 4, border: '1px solid var(--border)' }}>{sq}</div>
+                  <div key={ci} className="cell" style={{ background: bg, color: fg }}>{sq}</div>
                 )
               })}
             </div>
@@ -121,14 +122,16 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
       const raw = await analyzeMoves(moves)
       const values: number[] = raw.map((r: any) => r.value ?? 0)
       setEvals(values)
-      const analyses: MoveAnalysis[] = raw.map((r: any, i: number) => {
+      const analyses: MoveAnalysis[] = raw.slice(1).map((r: any, idx: number) => {
+        const i = idx
         const san = `${moves[i]?.player ?? '?'} ${notation(moves[i]?.cell ?? 0)}`
         const base = { index: i, san, player: (moves[i]?.player ?? 'X') as Player, cell: moves[i]?.cell ?? 0 }
         if (r.error) return { ...base, valueBefore: 0, valueAfter: 0, drop: 0, classification: 'good' as MoveClassification }
-        const before = values[i] ?? 0
-        const after = values[i + 1] ?? before
-        const drop = moves[i]?.player === 'X' ? before - after : after - before
-        return { ...base, valueBefore: before, valueAfter: after, drop, classification: classifyDrop(drop) }
+        // Grade = how much worse the played move was vs engine's best move at that position
+        const best = r.bestValue ?? 0
+        const played = r.playedMean ?? best
+        const drop = Math.max(0, best - played)
+        return { ...base, valueBefore: r.value ?? 0, valueAfter: 0, drop, classification: classifyDrop(drop) }
       })
       setAnalysis(analyses)
     } catch (err) {
