@@ -91,9 +91,6 @@ function ReviewBoard({ moves, upTo }: { moves: MoveRecord[]; upTo: number }) {
           )
         })}
       </div>
-      <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-muted)', margin: '8px 0 0 0' }}>
-        Position after move {upTo + 1} · <strong>{visible.length % 2 === 0 ? 'X' : 'O'}</strong> to move
-      </p>
     </div>
   )
 }
@@ -176,25 +173,22 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
       )}
       {isAnalyzing && <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>Analyzing moves…</p>}
 
-      {/* Carousel on top of grid — one move = 2 plies */}
+      {/* Carousel on top of grid — one number per person's move */}
       {moves.length > 0 && (
         <div className="notation-slider" style={{ width: '100%', maxWidth: 440, margin: '0 auto' }}>
-          {Array.from({ length: Math.ceil(moves.length / 2) }).map((_, mi) => {
-            const ply1 = moves[mi * 2]
-            const ply2 = moves[mi * 2 + 1]
-            const isCurrent = currentIdx === mi * 2 || currentIdx === mi * 2 + 1
+          {moves.map((m, i) => {
+            const isCurrent = currentIdx === i
             return (
-              <button key={mi} type="button" onClick={() => setSelected(mi * 2 + (ply2 ? 1 : 0))} style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
+              <button key={i} type="button" onClick={() => setSelected(i)} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
                 background: isCurrent ? 'var(--accent-light)' : 'var(--ground-alt)',
                 color: isCurrent ? 'var(--accent)' : 'var(--ink)',
                 border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
                 fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer', flexShrink: 0,
               }}>
-                <span style={{ color: 'var(--ink-faint)' }}>{mi + 1}.</span>
-                <span style={{ fontWeight: 700, color: 'var(--danger)' }}>{notation(ply1.cell)}</span>
-                {ply2 && <span style={{ fontWeight: 700, color: 'var(--success)' }}>{notation(ply2.cell)}</span>}
-                {analysis && <span style={{ fontSize: 10, color: clsColor[analysis[mi * 2]?.classification ?? 'good'] }}>{CLASS_LABELS[analysis[mi * 2]?.classification ?? 'good']}</span>}
+                <span style={{ color: 'var(--ink-faint)' }}>{i + 1}.</span>
+                <span style={{ fontWeight: 700, color: m.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>{notation(m.cell)}</span>
+                {analysis && <span style={{ fontSize: 10, color: clsColor[analysis[i]?.classification ?? 'good'] }}>{CLASS_LABELS[analysis[i]?.classification ?? 'good']}</span>}
               </button>
             )
           })}

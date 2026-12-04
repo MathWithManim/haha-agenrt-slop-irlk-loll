@@ -297,31 +297,21 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
     )
   }
 
-  // Chess-style carousel: one move = 2 plies (X then O)
-  const movePairs: Array<{ num: number; plies: Array<{ ply: number; m: MoveRecord }> }> = []
-  for (let i = 0; i < moveHistory.length; i += 2) {
-    movePairs.push({
-      num: Math.floor(i / 2) + 1,
-      plies: moveHistory.slice(i, i + 2).map((m, j) => ({ ply: i + j, m })),
-    })
-  }
-
-  const moveChip = (pair: typeof movePairs[number]) => {
-    const isCurrent = pair.plies.some(p => p.ply === playbackIndex)
+  // One number per person's move
+  const moveChip = (m: MoveRecord, i: number) => {
+    const isCurrent = i === playbackIndex
     return (
-      <button key={pair.num} type="button" onClick={() => gotoIndex(pair.plies[pair.plies.length - 1].ply)} style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
+      <button key={i} type="button" onClick={() => gotoIndex(i)} style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 9px', margin: '0 3px', borderRadius: 6,
         background: isCurrent ? 'var(--accent-light)' : 'var(--ground-alt)',
         color: isCurrent ? 'var(--accent)' : 'var(--ink)',
         border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
         fontSize: 12, whiteSpace: 'nowrap', cursor: 'pointer', flexShrink: 0,
       }}>
-        <span style={{ color: 'var(--ink-faint)' }}>{pair.num}.</span>
-        {pair.plies.map(({ ply, m }) => (
-          <span key={ply} style={{ fontWeight: 700, color: m.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>
-            {notation(m.cell)}
-          </span>
-        ))}
+        <span style={{ color: 'var(--ink-faint)' }}>{i + 1}.</span>
+        <span style={{ fontWeight: 700, color: m.player === 'X' ? 'var(--danger)' : 'var(--success)' }}>
+          {notation(m.cell)}
+        </span>
       </button>
     )
   }
@@ -339,7 +329,7 @@ export default function GameBoard({ gameId, onBack, mode, onReview }: { gameId?:
           {/* Carousel slider on top of grid */}
           {histLen > 0 && (
             <div className="notation-slider" style={{ width: '100%' }}>
-              {movePairs.map(pair => moveChip(pair))}
+              {moveHistory.map((m, i) => moveChip(m, i))}
               {playbackIndex !== null && <button className="button secondary" onClick={gotoLatest} style={{ padding: '4px 8px', fontSize: 11, flexShrink: 0 }}>Latest</button>}
             </div>
           )}
