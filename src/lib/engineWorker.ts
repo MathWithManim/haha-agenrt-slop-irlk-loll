@@ -66,7 +66,7 @@ self.onmessage = async (e: MessageEvent) => {
 
   if (type === 'ANALYZE' && netLoaded && wasmInstance) {
     const { moves }: { moves: Array<{ cell: number; player: string; ts: string }> } = payload
-    const results: Array<{ index: number; value?: number; bestValue?: number; playedMean?: number; error?: string }> = []
+    const results: Array<{ index: number; value?: number; bestValue?: number; means?: Array<{ sq: number; mean: number }>; error?: string }> = []
 
     for (let i = 0; i <= moves.length; i++) {
       const positionMoves = moves.slice(0, i).join(' ')
@@ -86,14 +86,11 @@ self.onmessage = async (e: MessageEvent) => {
           .filter((m: any[]) => m[3] != null)
           .map((m: any[]) => ({ sq: m[0], mean: m[3] as number }))
         const bestValue = moveMeans.length > 0 ? Math.max(...moveMeans.map(m => m.mean)) : 0
-        // The move that was actually played at position i-1 (i.e. reaching this position)
-        const playedCell = i > 0 ? moves[i - 1].cell : -1
-        const playedMean = moveMeans.find(m => m.sq === playedCell)?.mean ?? bestValue
         // Eval of current position for the side to move = root value (scaled up for visibility)
         const raw = think.value ?? 0
         const scaled = Math.max(-1, Math.min(1, raw * 5))
         const xVal = state.next === 'X' ? scaled : -scaled
-        results.push({ index: i, value: xVal, bestValue, playedMean })
+        results.push({ index: i, value: xVal, bestValue, means: moveMeans })
       } catch (err) {
         results.push({ index: i, error: String(err) })
       }

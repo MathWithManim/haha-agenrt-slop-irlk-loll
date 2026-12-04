@@ -23,16 +23,18 @@ function notation(cell: number) {
 }
 
 function classifyDrop(drop: number): MoveClassification {
-  // Network value spread is tiny (~0.13 between best/worst), tune accordingly
-  if (drop <= 0.005) return 'best'
-  if (drop <= 0.015) return 'excellent'
-  if (drop <= 0.035) return 'good'
-  if (drop <= 0.065) return 'inaccuracy'
-  if (drop <= 0.1) return 'mistake'
+  // Negative drop = the move improved the position for the mover → Brilliant
+  if (drop < -0.05) return 'brilliant'
+  if (drop <= 0.02) return 'best'
+  if (drop <= 0.06) return 'excellent'
+  if (drop <= 0.12) return 'good'
+  if (drop <= 0.25) return 'inaccuracy'
+  if (drop <= 0.4) return 'mistake'
   return 'blunder'
 }
 
 const CLASS_LABELS: Record<MoveClassification, string> = {
+  brilliant: 'Brilliant',
   best: 'Best',
   excellent: 'Excellent',
   good: 'Good',
@@ -122,16 +124,15 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
       const raw = await analyzeMoves(moves)
       const values: number[] = raw.map((r: any) => r.value ?? 0)
       setEvals(values)
-      const analyses: MoveAnalysis[] = raw.slice(1).map((r: any, idx: number) => {
-        const i = idx
-        const san = `${moves[i]?.player ?? '?'} ${notation(moves[i]?.cell ?? 0)}`
-        const base = { index: i, san, player: (moves[i]?.player ?? 'X') as Player, cell: moves[i]?.cell ?? 0 }
-        if (r.error) return { ...base, valueBefore: 0, valueAfter: 0, drop: 0, classification: 'good' as MoveClassification }
-        // Grade = how much worse the played move was vs engine's best move at that position
-        const best = r.bestValue ?? 0
-        const played = r.playedMean ?? best
-        const drop = Math.max(0, best - played)
-        return { ...base, valueBefore: r.value ?? 0, valueAfter: 0, drop, classification: classifyDrop(drop) }
+      const analyses: MoveAnalysis[] = moves.map((m: MoveRecord, i: number) => {
+        const san = `${m.player} ${notation(m.cell)}`
+        const base = { index: i, san, player: m.player as Player, cell: m.cell }
+        if (raw[i]?.error || raw[i + 1]?.error) return { ...base, valueBefore: 0, valueAfter: 0, drop: 0, classification: 'good' as MoveClassification }
+        const before = values[i] ?? 0
+        const after = values[i + 1] ?? before
+        // Values are X-perspective. If X's eval drops, X blundered. If it rises, O blundered.
+        const drop = m.player === 'X' ? before - after : after - before
+        return { ...base, valueBefore: before, valueAfter: after, drop, classification: classifyDrop(drop) }
       })
       setAnalysis(analyses)
     } catch (err) {
@@ -145,6 +146,7 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
   const xAdvantage = evals.length > 0 ? (evals[Math.min(currentIdx + 1, evals.length - 1)] ?? 0) : 0
 
   const clsColor: Record<MoveClassification, string> = {
+    brilliant: '#00bcd4',
     best: 'var(--success)',
     excellent: '#7cb342',
     good: '#ffb300',
