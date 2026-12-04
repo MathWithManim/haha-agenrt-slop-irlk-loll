@@ -17,19 +17,22 @@ function getWorker(): Worker {
   if (!engineWorker) {
     engineWorker = new Worker(new URL('./engineWorker.ts', import.meta.url), { type: 'module' })
     engineWorker.onmessage = (e: MessageEvent) => {
-      const { type, payload } = e.data as { type: string; payload: any }
+      const data = e.data as { type: string; payload?: any; results?: any[]; error?: string }
+      const type = data.type
+      const payload = data.payload
       if (type === 'READY') {
         workerReady = true
         initResolve?.()
       } else if (type === 'ERROR') {
-        workerInitError = payload.error
+        const msg = data.error ?? payload?.error ?? 'Engine error'
+        workerInitError = msg
         workerReady = false
-        initErrorFn?.(new Error(payload.error))
+        initErrorFn?.(new Error(msg))
       } else if (type === 'ANALYZE_RESULT') {
         const resolve = workerAnalyzeResolve
         if (resolve) {
           workerAnalyzeResolve = null
-          resolve(payload.results)
+          resolve(data.results ?? payload?.results ?? [])
         }
       }
     }
