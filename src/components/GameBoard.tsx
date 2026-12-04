@@ -38,12 +38,10 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const [myPlayer, setMyPlayer] = useState<Player | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [chatInput, setChatInput] = useState('')
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' && navigator.onLine)
 
   // Local hotseat state
   const [localSquares, setLocalSquares] = useState<Square[]>(Array(81).fill(null))
   const [localBW, setLocalBW] = useState<(Player | 'draw' | null)[]>(Array(9).fill(null))
-  const [localScores, setLocalScores] = useState({ X: 0, O: 0 })
 
   // Playback state
   const [moveHistory, setMoveHistory] = useState<MoveRecord[]>([])
@@ -146,19 +144,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     return () => { void supabase.removeChannel(channel) }
   }, [mode, gameId])
 
-  // ---------- Online/offline ----------
-  useEffect(() => {
-    setIsOnline(navigator.onLine)
-    const onOnline = () => setIsOnline(true)
-    const onOffline = () => setIsOnline(false)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
-    return () => {
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
-    }
-  }, [])
-
   // ---------- Effective display state ----------
   const isPlayback = playbackIndex !== null
   const effectiveHist = isPlayback ? moveHistory.slice(0, playbackIndex + 1) : moveHistory
@@ -235,7 +220,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
     setAnimatedCell(cell)
     setTimeout(() => setAnimatedCell(null), 250)
     if (mw2) {
-      setLocalScores((s) => ({ ...s, [mw2]: (s[mw2] || 0) + 1 }))
+      // win tracked via move history
     }
   }
 
@@ -401,22 +386,14 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
         </button>
       </div>
 
-      {/* Connection / mode banner */}
-      {mode === 'online' && (
-        <div className={`connection-banner ${isOnline ? 'online-mode' : 'offline-mode'}`}>
-          {isOnline ? '🌐 Online' : '📴 Offline'}
-        </div>
-      )}
-      {mode === 'local' && (
-        <div className="connection-banner local-mode">📱 Local (offline)</div>
-      )}
+      {/* Connection / mode banner removed */}
 
       {!isMobile ? (
         /* ---------- PC: board left, sidebar right ---------- */
         <div style={{ display: 'flex', gap: 16, justifyContent: 'center', alignItems: 'flex-start', minHeight: 0 }}>
           {/* LEFT: board */}
           <div style={{ flex: '0 0 auto', minWidth: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-            <div className="board-wrap" style={{ width: '100%', maxWidth: 300 }}>
+            <div className="board-wrap" style={{ width: '100%', maxWidth: 380 }}>
               <div
                 style={{
                   display: 'grid',
@@ -467,10 +444,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 4 }}>
                   Hotseat — share the device
                 </p>
-                <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>X: {localScores.X}</span>
-                  <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>O: {localScores.O}</span>
-                </div>
                 {finished && (
                   <p style={{ fontSize: 18, fontWeight: 'bold', marginTop: 6, animation: 'celebrate 700ms ease-in-out' }}>
                     {winner === 'draw' ? 'Draw 🤝' : `Winner: ${winner} 🎉`}
@@ -484,7 +457,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                 <button className="button secondary" onClick={() => {
                   setLocalSquares(Array(81).fill(null))
                   setLocalBW(Array(9).fill(null))
-                  setLocalScores({ X: 0, O: 0 })
                   setMoveHistory([])
                   setPlaybackIndex(null)
                   setAnimatedCell(null)
@@ -536,18 +508,18 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
               </div>
             )}
 
-            {/* Chat */}
-            <div className="card panel-in" style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
-              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
-              <div className="chat-messages">
-                {messages.slice().reverse().map((m) => (
-                  <div key={m.id} className="msg-row">
-                    <div className="msg-author">{m.author.slice(0, 8)}…</div>
-                    <div>{m.content}</div>
-                  </div>
-                ))}
-              </div>
-              {mode === 'online' && (
+            {/* Chat (online only) */}
+            {mode === 'online' && (
+              <div className="card panel-in" style={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
+                <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
+                <div className="chat-messages">
+                  {messages.slice().reverse().map((m) => (
+                    <div key={m.id} className="msg-row">
+                      <div className="msg-author">{m.author.slice(0, 8)}…</div>
+                      <div>{m.content}</div>
+                    </div>
+                  ))}
+                </div>
                 <form onSubmit={sendMessage} style={{ display: 'flex', gap: 6 }}>
                   <input
                     className="input"
@@ -559,8 +531,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
                     Send
                   </button>
                 </form>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -631,26 +603,26 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
             </p>
           )}
 
-          {/* Mobile chat below board */}
-          <div style={{ borderTop: '1px solid var(--border)', marginTop: 12, paddingTop: 10 }}>
-            <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
-            <div className="chat-messages">
-              {messages.slice().reverse().map((m) => (
-                <div key={m.id} className="msg-row">
-                  <div className="msg-author">{m.author.slice(0, 8)}…</div>
-                  <div>{m.content}</div>
-                </div>
-              ))}
-            </div>
-            {mode === 'online' && (
+          {/* Mobile chat (online only) */}
+          {mode === 'online' && (
+            <div style={{ borderTop: '1px solid var(--border)', marginTop: 12, paddingTop: 10 }}>
+              <h2 style={{ fontSize: 18, marginBottom: 8 }}>Chat</h2>
+              <div className="chat-messages">
+                {messages.slice().reverse().map((m) => (
+                  <div key={m.id} className="msg-row">
+                    <div className="msg-author">{m.author.slice(0, 8)}…</div>
+                    <div>{m.content}</div>
+                  </div>
+                ))}
+              </div>
               <form onSubmit={sendMessage} style={{ display: 'flex', gap: 6 }}>
                 <input className="input" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Type a message…" />
                 <button type="submit" className="button primary" style={{ padding: '8px 14px', fontSize: 14 }}>
                   Send
                 </button>
               </form>
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
     </div>
