@@ -22,8 +22,9 @@ function notation(cell: number) {
   return `${String.fromCharCode(97 + board)}${sq + 1}`
 }
 
-function classifyDrop(drop: number): MoveClassification {
-  // Negative drop = the move improved the position for the mover → Brilliant
+function classifyDrop(drop: number, moveIndex: number): MoveClassification {
+  // First 4 moves (0-3) are opening "book" moves unless they lose a lot
+  if (moveIndex < 4 && drop <= 0.25) return 'book'
   if (drop < -0.05) return 'brilliant'
   if (drop <= 0.02) return 'best'
   if (drop <= 0.06) return 'excellent'
@@ -34,6 +35,7 @@ function classifyDrop(drop: number): MoveClassification {
 }
 
 const CLASS_LABELS: Record<MoveClassification, string> = {
+  book: 'Book',
   brilliant: 'Brilliant',
   best: 'Best',
   excellent: 'Excellent',
@@ -45,21 +47,15 @@ const CLASS_LABELS: Record<MoveClassification, string> = {
 
 function EvalBar({ xAdvantage }: { xAdvantage: number }) {
   const v = Math.max(-1, Math.min(1, xAdvantage))
-  // Vertical bar: O (red) fills from bottom, X (green) fills from top
   const xPct = ((v + 1) / 2) * 100
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', minHeight: 200 }}>
-      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>X</span>
-      <div style={{ position: 'relative', width: 20, flex: 1, minHeight: 180, background: 'var(--danger)', borderRadius: 4, overflow: 'hidden', border: '1px solid #222' }}>
-        {/* X (green) fills from top down */}
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 24 }}>
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--success)' }}>X</span>
+      <div style={{ position: 'relative', width: 22, height: 340, background: 'var(--danger)', borderRadius: 4, overflow: 'hidden', border: '1px solid #222', flexShrink: 0 }}>
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${xPct}%`, background: 'var(--success)', transition: 'height 300ms ease' }} />
-        {/* marker line */}
         <div style={{ position: 'absolute', top: `${xPct}%`, left: 0, right: 0, height: 3, background: '#fff', transform: 'translateY(-1px)', transition: 'top 300ms ease' }} />
       </div>
-      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--danger)' }}>O</span>
-      <span style={{ fontSize: 11, color: 'var(--ink-faint)', writingMode: 'vertical-rl' }}>
-        {v >= 0 ? `X +${v.toFixed(2)}` : `O +${Math.abs(v).toFixed(2)}`}
-      </span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)' }}>O</span>
     </div>
   )
 }
@@ -134,7 +130,7 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
         const after = values[i + 1] ?? before
         // Values are X-perspective. If X's eval drops, X blundered. If it rises, O blundered.
         const drop = m.player === 'X' ? before - after : after - before
-        return { ...base, valueBefore: before, valueAfter: after, drop, classification: classifyDrop(drop) }
+        return { ...base, valueBefore: before, valueAfter: after, drop, classification: classifyDrop(drop, i) }
       })
       setAnalysis(analyses)
     } catch (err) {
@@ -148,6 +144,7 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
   const xAdvantage = evals.length > 0 ? (evals[Math.min(currentIdx + 1, evals.length - 1)] ?? 0) : 0
 
   const clsColor: Record<MoveClassification, string> = {
+    book: '#9ccc65',
     brilliant: '#00bcd4',
     best: 'var(--success)',
     excellent: '#7cb342',
@@ -202,19 +199,7 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
         </div>
       )}
 
-      {/* Board + vertical eval bar on the right */}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'stretch', justifyContent: 'center', width: '100%', maxWidth: 500, margin: '0 auto' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <ReviewBoard moves={moves} upTo={currentIdx} />
-        </div>
-        {analysis && (
-          <div style={{ flex: '0 0 24px' }}>
-            <EvalBar xAdvantage={xAdvantage} />
-          </div>
-        )}
-      </div>
-
-      {/* Move navigation */}
+      {/* Move navigation — above grid */}
       {moves.length > 0 && (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center' }}>
           <button className="button" onClick={() => setSelected(Math.max(0, currentIdx - 1))} disabled={currentIdx === 0} style={{ padding: '6px 12px', fontSize: 13 }}>← Prev</button>
@@ -222,6 +207,18 @@ export default function GameReview({ moves, result, onBack }: GameReviewProps) {
           <button className="button" onClick={() => setSelected(Math.min(moves.length - 1, currentIdx + 1))} disabled={currentIdx === moves.length - 1} style={{ padding: '6px 12px', fontSize: 13 }}>Next →</button>
         </div>
       )}
+
+      {/* Board + vertical eval bar on the LEFT */}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', justifyContent: 'center', width: '100%', maxWidth: 520, margin: '0 auto' }}>
+        {analysis && (
+          <div style={{ flexShrink: 0 }}>
+            <EvalBar xAdvantage={xAdvantage} />
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <ReviewBoard moves={moves} upTo={currentIdx} />
+        </div>
+      </div>
     </div>
   )
 }

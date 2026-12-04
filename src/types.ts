@@ -29,7 +29,7 @@ export interface Message {
   created_at: string
 }
 
-export type MoveClassification = 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
+export type MoveClassification = 'book' | 'brilliant' | 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
 
 export interface MoveAnalysis {
   index: number

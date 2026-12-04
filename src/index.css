@@ -322,10 +322,14 @@ input, select, textarea {
   font-size: clamp(0.9rem, 4vw, 1.5rem);
   font-weight: 800;
   background: transparent;
+  border: 1px solid var(--border);
   border-radius: 4px;
   cursor: pointer;
   transition: all 120ms ease;
   -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
 }
 
 .cell:disabled {
