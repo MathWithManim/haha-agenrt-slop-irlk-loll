@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import GameLobby from './components/GameLobby'
 import GameBoard from './components/GameBoard'
 import GameReview from './components/GameReview'
 import { MoveRecord } from './types'
+import { initEngine } from './lib/engine'
 
 export default function App() {
+  // Preload engine in background while user is in lobby/playing
+  useEffect(() => {
+    initEngine().catch(() => {})
+  }, [])
   const [view, setView] = useState<'lobby' | 'game' | 'review'>('lobby')
   const [gameId, setGameId] = useState<string | undefined>()
   const [mode, setMode] = useState<'online' | 'local'>('online')

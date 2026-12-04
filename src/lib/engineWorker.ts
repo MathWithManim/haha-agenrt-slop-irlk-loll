@@ -1,26 +1,22 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// Web Worker wrapper for the ChillyOctopus/ultimateTTT WebAssembly engine.
-//
-// Protocol (from web/engine/lib.rs):
-//   buffer()        -> pointer to shared IO buffer (64 KiB)
-//   net_buffer(n)   -> allocate buffer for net.bin weights, return ptr
-//   net_load()      -> load net.bin, return answer length
-//   state(len)      -> write "moves" into buffer, call, read JSON:
-//                      {cells, boards, next, board, legal, result}
-//   bot(len)        -> "moves;depth;ms;slack;blunder;seed;visits;prove"
-//                      -> {move, value, visits, ...}
-//   net(len)        -> "moves" -> {value, policy:[[square,prob],...]}
-//   think(len)      -> "moves;visits;seed" -> {visits, value, moves:[...]}
-//   prove(len)      -> "moves;ms" -> {result, ms}
-//
-// The page writes the request string into the buffer at buffer(),
-// calls the exported function with the byte length, then reads the
-// JSON answer back from the same buffer.
-
+// Web Worker wrapper for the ChillyOctopus/ultimateTTT WASM engine.
 let wasmInstance: WebAssembly.Instance | null = null
 let memory: WebAssembly.Memory | null = null
 let bufferPtr = 0
 let netLoaded = false
+
+const CACHE_NAME = 'uttt-engine-v1'
+
+async function cachedFetch(url: string): Promise<Response> {
+  if (typeof caches !== 'undefined') {
+    const cache = await caches.open(CACHE_NAME)
+    const cached = await cache.match(url)
+    if (cached) return cached
+    const response = await fetch(url)
+    if (response.ok) await cache.put(url, response.clone())
+    return response
+  }
+  return fetch(url)
+}
 
 function writeStringToBuffer(str: string, ptr: number, mem: WebAssembly.Memory): number {
   const bytes = new TextEncoder().encode(str)
@@ -45,9 +41,10 @@ self.onmessage = async (e: MessageEvent) => {
   if (type === 'INIT') {
     try {
       const { wasmUrl, netUrl } = payload
-      const wasmResponse = await fetch(wasmUrl)
+      const wasmResponse = await cachedFetch(wasmUrl)
       if (!wasmResponse.ok) throw new Error(`Wasm fetch failed: ${wasmResponse.status}`)
-      const wasmModule = await WebAssembly.compileStreaming(wasmResponse)
+      const wasmBytes = await wasmResponse.arrayBuffer()
+      const wasmModule = await WebAssembly.compile(wasmBytes)
       wasmInstance = await WebAssembly.instantiate(wasmModule, {
         env: { now_ms: () => Date.now() },
       })
@@ -55,7 +52,7 @@ self.onmessage = async (e: MessageEvent) => {
       bufferPtr = (wasmInstance.exports.buffer as Function)() as number
 
       // Load net.bin weights
-      const netResponse = await fetch(netUrl)
+      const netResponse = await cachedFetch(netUrl)
       if (!netResponse.ok) throw new Error(`Net fetch failed: ${netResponse.status}`)
       const netBytes = await netResponse.arrayBuffer()
       const netBufPtr = (wasmInstance.exports.net_buffer as Function)(netBytes.byteLength)
@@ -93,6 +90,3 @@ self.onmessage = async (e: MessageEvent) => {
     self.postMessage({ type: 'ANALYZE_RESULT', results })
   }
 }
-
-// Signal that this module is a worker
-export {}
