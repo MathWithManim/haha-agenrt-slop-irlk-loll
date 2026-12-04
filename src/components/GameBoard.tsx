@@ -106,6 +106,27 @@ const CLASS_LABELS: Record<MoveClassification, string> = {
   blunder: 'Blunder',
 }
 
+function EvalBar({ xAdvantage }: { xAdvantage: number }) {
+  const v = Math.max(-1, Math.min(1, xAdvantage))
+  const pct = ((v + 1) / 2) * 100
+  return (
+    <div style={{ width: '100%', maxWidth: 380, margin: '0 auto' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--ink-muted)', marginBottom: 4 }}>
+        <span>O</span>
+        <span>EVAL</span>
+        <span>X</span>
+      </div>
+      <div style={{ position: 'relative', height: 14, background: 'var(--danger)', borderRadius: 7, overflow: 'hidden', border: '1px solid #222' }}>
+        <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${pct}%`, background: 'var(--success)' }} />
+        <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pct}%`, width: 2, background: '#fff', transform: 'translateX(-1px)' }} />
+      </div>
+      <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--ink-faint)', marginTop: 3 }}>
+        {(v >= 0 ? 'X +' : 'O +') + Math.abs(v).toFixed(2)}
+      </div>
+    </div>
+  )
+}
+
 function AnalysisRow({ a }: { a: any }) {
   const pct = Math.max(0, Math.min(100, ((a.valueBefore + 1) / 2) * 100))
   const barColor = a.valueBefore > 0 ? 'var(--success)' : 'var(--danger)'
@@ -155,6 +176,8 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
   const [showReview, setShowReview] = useState(false)
   const [showOptions, setShowOptions] = useState(false)
+  const [showResign, setShowResign] = useState(false)
+  const [resignWinner, setResignWinner] = useState<Player>('O')
   const [analysis, setAnalysis] = useState<MoveAnalysis[] | null>(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
@@ -187,6 +210,10 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const mw = macroWinner(effectiveBW)
   const finished = mw != null || effectiveSquares.every(Boolean)
   const winner = finished ? (mw ?? (effectiveSquares.every(Boolean) ? 'draw' : null)) : null
+
+  // Eval bar: from analysis at current position, converted to X's perspective
+  const currentAnalysis = analysis && analysis.length > 0 ? analysis[Math.min(playbackIndex ?? analysis.length - 1, analysis.length - 1)] : null
+  const xAdvantage = currentAnalysis ? (currentAnalysis.player === 'X' ? currentAnalysis.valueBefore : -currentAnalysis.valueBefore) : 0
 
   const canPlay = mode === 'online' ? turn === myPlayer && !finished && !isPlayback : !finished && !isPlayback
 
@@ -333,16 +360,11 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
   const stepForward = () => { if (playbackIndex === null) return; setPlaybackIndex(Math.min(moveHistory.length - 1, playbackIndex + 1)); setAnimatedCell(null) }
 
   const resign = () => {
+    const winnerByTurn: Player = turn === 'X' ? 'O' : 'X'
+    setResignWinner(winnerByTurn)
+    setShowResign(true)
     if (mode === 'online' && gameId) {
-      supabase.from('games').update({ winner: myPlayer === 'X' ? 'O' : 'X', status: 'finished' }).eq('id', gameId)
-    } else {
-      setSquares(Array(81).fill(null))
-      setBoardWinners(Array(9).fill(null))
-      setActiveBoard(null)
-      setMoveHistory([])
-      setPlaybackIndex(null)
-      setAnimatedCell(null)
-      setScores({ X: 0, O: 0 })
+      supabase.from('games').update({ winner: winnerByTurn, status: 'finished' }).eq('id', gameId)
     }
   }
 
@@ -472,6 +494,7 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
 
         {/* BOARD COLUMN - always on top on phone, left on desktop */}
         <div className="game-board-col">
+          {analysis && <EvalBar xAdvantage={xAdvantage} />}
           {!finished && !isPlayback && (
             <p style={{ fontSize: 13, color: 'var(--ink-muted)', textAlign: 'center', margin: 0 }}>
               Turn: <strong>{turn}</strong> {mode === 'online' && canPlay ? '(your turn)' : ''}
@@ -553,7 +576,6 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
           {mode === 'local' && (
             <>
               <button className="button secondary" onClick={resign} style={{ padding: '8px 14px', fontSize: 13, minWidth: 70 }}>Resign</button>
-              <button className="button" title="Flag" onClick={() => {}} style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>🚩</button>
               <button className="button" onClick={openOptions} title="Options" style={{ padding: '8px', fontSize: 16, minWidth: 44 }}>⚙️</button>
             </>
           )}
@@ -600,6 +622,20 @@ export default function GameBoard({ gameId, onBack, mode }: { gameId?: string; o
             <h2 style={{ margin: '0 0 16 0', fontSize: 20 }}>Options</h2>
             <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16 }}>Theme and appearance options coming soon.</p>
             <button className="button secondary" onClick={closeOptions} style={{ width: '100%' }}>Close</button>
+          </div>
+        </div>
+      )}
+
+      {showResign && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 70 }}>
+          <div className="card panel-in" style={{ maxWidth: 420, textAlign: 'center', padding: 24 }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>{resignWinner === 'X' ? '❌' : '⭕'}</div>
+            <h2 style={{ margin: '0 0 8 0' }}>Player {resignWinner} Wins!</h2>
+            <p style={{ color: 'var(--ink-muted)', marginBottom: 16 }}>{turn} resigned. Opponent wins by resignation.</p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button className="button secondary" onClick={() => { setShowResign(false); setShowReview(true) }}>Game Review</button>
+              <button className="button primary" onClick={() => { setShowResign(false); resetLocal(); onBack() }}>New Game</button>
+            </div>
           </div>
         </div>
       )}
