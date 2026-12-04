@@ -15,7 +15,7 @@ const initPromise = new Promise<void>((resolve, reject) => {
 
 function getWorker(): Worker {
   if (!engineWorker) {
-    engineWorker = new Worker(new URL('./engineWorker.ts', import.meta.url))
+    engineWorker = new Worker(new URL('./engineWorker.ts', import.meta.url), { type: 'module' })
     engineWorker.onmessage = (e: MessageEvent) => {
       const { type, payload } = e.data as { type: string; payload: any }
       if (type === 'READY') {
