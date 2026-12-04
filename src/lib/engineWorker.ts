@@ -70,18 +70,26 @@ self.onmessage = async (e: MessageEvent) => {
 
   if (type === 'ANALYZE' && netLoaded && wasmInstance) {
     const { moves }: { moves: Array<{ cell: number; player: string; ts: string }> } = payload
-    const results: Array<{ index: number; value?: number; policy?: any; error?: string; result?: string }> = []
+    const results: Array<{ index: number; value?: number; error?: string; result?: string }> = []
 
     for (let i = 0; i <= moves.length; i++) {
       const positionMoves = moves.slice(0, i).join(' ')
       try {
         const state = callEngine('state', positionMoves)
-        if (state.error || state.result !== null) {
-          results.push({ index: i, error: state.error || 'game over', result: state.result })
+        if (state.error) {
+          results.push({ index: i, error: state.error })
           continue
         }
-        const netEval = callEngine('net', positionMoves)
-        results.push({ index: i, value: netEval.value ?? 0, policy: netEval.policy })
+        let xVal = 0
+        if (state.result !== null) {
+          xVal = state.result === 'X' ? 1 : state.result === 'O' ? -1 : 0
+        } else {
+          // Real MCTS search (not the raw net, which returns value 0)
+          const search = callEngine('bot', [positionMoves, 0, 0, 0, 0, 1, 300, 0].join(';'))
+          const raw = search.value ?? 0
+          xVal = state.next === 'X' ? raw : -raw
+        }
+        results.push({ index: i, value: xVal })
       } catch (err) {
         results.push({ index: i, error: String(err) })
       }
